@@ -1,0 +1,56 @@
+{
+  "$comment": "工具契约模板（人工兜底版）。优先由 scripts/compile_runtime.py 按档位自动裁剪生成 dist/tools.json。",
+  "platform": "{{dsh|web|api}}",
+  "tier": "{{guided_sales|checkout_redirect|full_transaction}}",
+  "tools": [
+    "search_catalog",
+    "get_product",
+    "get_order",
+    "handoff_to_human",
+    "{{create_order}}",
+    "{{create_checkout}}",
+    "{{get_payment_status}}",
+    "{{verify_payment_event}}",
+    "{{get_fulfillment_status}}",
+    "{{deliver_digital_good}}",
+    "{{track_shipment}}"
+  ],
+  "idempotency_key_field": "idempotency_key",
+  "limits": {
+    "max_order_amount": "{{500.00}}",
+    "max_discount_pct": "{{10}}",
+    "refund_requires_approval_above": "{{50.00}}"
+  },
+  "contracts": {
+    "$comment": "每个写工具必须补齐：权限、幂等、错误码、上游。空着就等于没接。",
+    "create_order": {
+      "permission": "{{allowed|approval_required}}",
+      "idempotent": true,
+      "idempotency_scope": "order",
+      "upstream": "{{https://api.example.com/orders 或 MCP 工具名}}",
+      "errors": ["ITEM_NOT_FOUND", "OUT_OF_STOCK", "PRICE_CHANGED", "ORDER_EXISTS", "LIMIT_EXCEEDED"]
+    },
+    "create_checkout": {
+      "permission": "{{allowed}}",
+      "idempotent": true,
+      "idempotency_scope": "checkout_session",
+      "upstream": "{{支付服务商 建单接口}}",
+      "errors": ["ORDER_NOT_FOUND", "UPSTREAM_UNAVAILABLE"]
+    },
+    "verify_payment_event": {
+      "permission": "{{system}}",
+      "idempotent": true,
+      "verify": "{{signature|onchain_confirmations}}",
+      "errors": ["PAYMENT_NOT_VERIFIED", "AMOUNT_MISMATCH"]
+    },
+    "deliver_digital_good": {
+      "permission": "{{allowed}}",
+      "idempotent": true,
+      "idempotency_scope": "order+item",
+      "precondition": "订单处于 paid 且交付状态为 pending",
+      "upstream": "{{交付系统：下载令牌/激活码/权益服务}}",
+      "errors": ["PAYMENT_NOT_VERIFIED", "DELIVERY_ALREADY_ISSUED", "DELIVERY_BLOCKED", "UPSTREAM_UNAVAILABLE"]
+    }
+  },
+  "forbidden_actions": ["{{修改支付账户}}", "{{导出客户全量数据}}", "{{代持或代转资金}}", "{{跳过付款核验直接交付}}"]
+}

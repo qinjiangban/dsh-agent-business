@@ -1,0 +1,86 @@
+{
+  "$comment": "UTP 商家侧能力声明（UTP-M）。发布在 https://<域名>/.well-known/utp-manifest.json，让买方 Agent 能发现并核对。编译产物见 dist/utp-manifest.json。字段口径见 references/06-utp-runtime.md。",
+  "schema": "utp-manifest/1.0",
+  "protocol": "UTP",
+  "protocol_version": "1.0",
+  "role": "merchant",
+
+  "merchant": {
+    "id": "{{merchant_id}}",
+    "name": "{{merchant_name}}",
+    "jurisdiction": "{{CN}}",
+    "service_area": ["{{CN}}"],
+    "currencies": ["{{CNY}}"]
+  },
+
+  "primitives": {
+    "source": {
+      "supported": true,
+      "tools": ["search_catalog", "get_product", "check_inventory", "check_availability"]
+    },
+    "negotiate": {
+      "supported": true,
+      "tools": ["calculate_quote", "request_quote", "get_quote"],
+      "modes": ["{{fixed|tiered|rule_based|quoted}}"]
+    },
+    "purchase": {
+      "supported": true,
+      "tools": ["create_order", "get_order", "request_cancel"],
+      "idempotent": true,
+      "order_snapshot_immutable": true
+    },
+    "pay": {
+      "supported": true,
+      "tools": ["create_checkout", "get_payment_status", "verify_payment_event"],
+      "rails": ["{{wechatpay|ecny|alipay}}"],
+      "verification": "{{server_api|signed_webhook|onchain}}"
+    },
+    "fulfill": {
+      "supported": true,
+      "tools": ["get_fulfillment_status", "deliver_digital_good", "track_shipment", "confirm_receipt"],
+      "structure": "{{direct|delegated|staged|cross_border}}"
+    },
+    "resolve": {
+      "supported": true,
+      "cross_cutting": true,
+      "trigger_states": ["pending_payment", "paid", "fulfilling", "completed"],
+      "tools": ["create_support_ticket", "request_refund", "handoff_to_human"],
+      "levels": {
+        "auto_compensation": "{{true|false}}",
+        "platform_mediation": "{{true|false}}",
+        "arbitration": "{{true|false}}"
+      }
+    }
+  },
+
+  "transaction_mode": {
+    "pricing_mode": "{{fixed|tiered|rule_based|quoted}}",
+    "decision": "{{direct|approval|bargain|auction}}",
+    "payment_structure": "{{immediate|staged|credit|letter_of_credit}}",
+    "fulfillment_structure": "{{direct|delegated|staged|cross_border}}",
+    "relationship_mode": "{{one_off|repeat_contract|framework|strategic}}",
+    "compliance_level": "{{none|credential_check|cross_border_clearance|full_audit}}"
+  },
+
+  "mandate_chain": {
+    "intent_ref": "{{true|false}}",
+    "order_commitment_ref": "{{true|false}}",
+    "payment_authorization_ref": "{{true|false}}",
+    "wysiwys": "{{true|false}}"
+  },
+
+  "human_control": "{{auto|confirm_on_threshold|confirm_always}}",
+  "rollback": {
+    "saga": "{{true|false}}",
+    "compensation_defined": "{{true|false}}"
+  },
+
+  "limits": {
+    "max_order_amount": "{{500.00}}",
+    "currency": "{{CNY}}"
+  },
+
+  "capability_tier": "{{guided_sales|checkout_redirect|full_transaction}}",
+  "contact": { "human_channel": "{{企业微信客服}}" },
+  "updated_at": "{{2026-12-10T00:00:00Z}}"
+}

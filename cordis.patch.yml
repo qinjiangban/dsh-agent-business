@@ -1,0 +1,9 @@
+# dsh-agent-merchant —— 智能体商家云插件（dsh 组合包层）
+#
+# 只插入一行：主机端插件。行按包名解析，Node 会从 profile 的
+# node_modules 找到已安装的包。插件的运行期配置来自环境变量与
+# 插件自身默认值（见 docs/DETAIL.md），避免 patch 携带与商家
+# 相关的状态；用户可用自己的 cordis.patch.yml 覆盖本行 id。
+- insert:
+    - id: dsh-agent-merchant
+      name: 'dsh-agent-merchant'

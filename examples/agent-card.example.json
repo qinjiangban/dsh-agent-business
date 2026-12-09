@@ -1,0 +1,70 @@
+{
+  "$comment": "Agent 能力卡模板。面向 Agent 客户的门面，必须与实际工具清单可互相验证。编译产物见 dist/agent-card.json，发布到 /.well-known/agent-card.json",
+  "schema": "agent-card/1.0",
+  "id": "{{merchant_id}}",
+  "name": "{{merchant_name}}",
+  "description": "{{40 字以上简介}}",
+  "url": "{{https://example.com}}",
+  "jurisdiction": "{{CN}}",
+  "service_area": ["{{CN}}"],
+  "languages": ["{{zh-CN}}"],
+  "channel": "{{dsh|web|api}}",
+
+  "capabilities": {
+    "tier": "{{guided_sales|checkout_redirect|full_transaction}}",
+    "tier_label": "{{导购客服型|跳转结账型|完整交易型}}",
+    "order_creation": "{{true|false}}",
+    "payment_verification": "{{true|false}}",
+    "refund_execution": "{{true|false}}",
+    "digital_delivery": "{{true|false}}",
+    "tools": ["{{search_catalog}}", "{{get_product}}"]
+  },
+
+  "payment": {
+    "rails": ["{{wechatpay|alipay|unionpay|ecny|crypto_stablecoin}}"],
+    "products": ["{{agent_pay|vibe_pay|skill_pay|machine_pay|token_pay|ai_pay|apop|a2p2}}"],
+    "currencies": ["{{CNY}}"],
+    "verification": "{{server_api|signed_webhook|onchain|none}}",
+    "checkout_modes": ["{{hosted_page|payment_link|api}}"]
+  },
+
+  "fulfillment": {
+    "digital": {
+      "supported": "{{true|false}}",
+      "mode": "{{download_token|activation_code|entitlement|manual}}"
+    },
+    "shipping_tracking": "{{true|false}}",
+    "subscription_entitlements": "{{true|false}}"
+  },
+
+  "limits": {
+    "max_order_amount": "{{500.00}}",
+    "currency": "{{CNY}}",
+    "max_discount_pct": "{{10}}"
+  },
+
+  "catalog_summary": [
+    {
+      "item_id": "{{sku-001}}",
+      "type": "{{digital}}",
+      "pricing_type": "{{fixed|starting_at|quote_required}}",
+      "amount": "{{199.00}}",
+      "currency": "{{CNY}}",
+      "fulfillment": "{{download}}",
+      "status": "{{active}}"
+    }
+  ],
+
+  "contact": { "human_channel": "{{企业微信客服}}" },
+  "compliance": {
+    "regulated_category": false,
+    "restricted_items": [],
+    "age_gate": false,
+    "ai_disclosure": true
+  },
+  "well_known": {
+    "agent_card": "{{https://example.com/.well-known/agent-card.json}}",
+    "utp_manifest": "{{https://example.com/.well-known/utp-manifest.json}}"
+  },
+  "updated_at": "{{2026-12-10T00:00:00Z}}"
+}

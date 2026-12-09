@@ -1,0 +1,57 @@
+{
+  "name": "dsh-agent-merchant",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "智能体商家云插件：让 dsh Agent 成为可收付款、可履约交付、可对接外部用户与外部 Agent（A2A/UTP）的商家云 Agent。",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qinjiangban/dsh-agent-business.git"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "agent-commerce",
+    "merchant",
+    "utp",
+    "a2a",
+    "agent-payments"
+  ],
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "examples",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": ">=0.2.3-0"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js",
+    "test": "node --test tests/",
+    "validate": "node scripts/validate-merchant.mjs",
+    "compile": "node scripts/compile-runtime.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.1.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.1.0"
+  },
+  "dependencies": {},
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "智能体商家",
+    "description": "让 dsh Agent 成为商家云 Agent：商品报价、下单收款、数字交付、售后与退款，并以 Agent Card / UTP 清单对接外部用户与外部 Agent。",
+    "detail": "docs/DETAIL.md"
+  }
+}

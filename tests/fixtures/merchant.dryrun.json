@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "dsh-agent-merchant",
+  "merchant": {
+    "id": "dryrun-demo",
+    "name": "联调演示店",
+    "legal_name": "演示科技（测试用）",
+    "jurisdiction": "CN",
+    "intro": "用于本插件回归测试的联调商家：dry_run 支付轨道 + 数字下载交付。",
+    "currency": "CNY",
+    "timezone": "Asia/Shanghai",
+    "support": {
+      "hours": "每日 09:00-22:00",
+      "human_channel": "测试人工客服"
+    }
+  },
+  "catalog": [
+    {
+      "item_id": "demo-ebook",
+      "type": "digital",
+      "name": "演示电子书",
+      "description": "下载交付的演示数字商品",
+      "price": { "amount": "199.00", "currency": "CNY", "pricing_type": "fixed" },
+      "variants": [],
+      "availability": { "source": "realtime_tool", "stock": null },
+      "fulfillment": "download",
+      "terms_ref": "policy-digital",
+      "status": "active"
+    },
+    {
+      "item_id": "demo-physical",
+      "type": "physical",
+      "name": "演示实物",
+      "description": "物流交付的演示实物商品",
+      "price": { "amount": "59.00", "currency": "CNY", "pricing_type": "fixed" },
+      "variants": [],
+      "availability": { "source": "fixed", "stock": 3 },
+      "fulfillment": "shipment",
+      "terms_ref": "policy-digital",
+      "status": "active"
+    }
+  ],
+  "policies": [
+    {
+      "policy_id": "policy-digital",
+      "name": "数字商品交付政策",
+      "summary": "付款核验通过后签发限时下载令牌；已下载不支持自助退款。",
+      "updated_at": "2026-12-01"
+    },
+    {
+      "policy_id": "policy-dispute",
+      "name": "争议与投诉处理",
+      "summary": "24 小时内首次响应；争议订单转人工。",
+      "updated_at": "2026-12-01"
+    }
+  ],
+  "capabilities": {
+    "tier": "full_transaction",
+    "tools": [
+      "search_catalog",
+      "get_product",
+      "check_inventory",
+      "check_availability",
+      "calculate_quote",
+      "create_order",
+      "get_order",
+      "cancel_order",
+      "create_checkout",
+      "get_payment_status",
+      "verify_payment_event",
+      "get_fulfillment_status",
+      "deliver_digital_good",
+      "redeem_download_token",
+      "track_shipment",
+      "notify_fulfillment",
+      "confirm_receipt",
+      "create_support_ticket",
+      "request_refund",
+      "issue_refund",
+      "handoff_to_human"
+    ],
+    "allowed_actions": ["按标准价建单", "核验支付后签发数字交付", "按政策处理退款"],
+    "approval_required": ["超 50 元退款", "退款出账"],
+    "forbidden_actions": ["修改支付账户", "代持资金", "跳过付款核验交付"]
+  },
+  "payments": {
+    "rails": [
+      {
+        "rail_id": "dryrun",
+        "kind": "dry_run",
+        "status": "connected",
+        "merchant_account_verified": true,
+        "currencies": ["CNY"],
+        "checkout_mode": "payment_link",
+        "callback_verified": true
+      }
+    ],
+    "idempotency_key_field": "idempotency_key",
+    "verification_source": "signed_webhook"
+  },
+  "limits": {
+    "max_order_amount": "500.00",
+    "max_discount_pct": 10,
+    "refund_requires_approval_above": "50.00"
+  },
+  "audit": { "order_log": true, "payment_log": true, "actor_id_in_log": true, "retention_days": 180 },
+  "utp": {
+    "enabled": true,
+    "role": "merchant",
+    "protocol_version": "1.0",
+    "primitives": { "source": true, "negotiate": true, "purchase": true, "pay": true, "fulfill": true, "resolve": true },
+    "human_control": "confirm_on_threshold",
+    "rollback": { "saga": false, "compensation_defined": true },
+    "dispute": { "level2_platform_mediation": true }
+  },
+  "platforms": ["dsh"],
+  "compliance": { "regulated_category": false, "restricted_items": [], "age_gate": false, "ai_disclosure": true },
+  "dsh": {
+    "runtime": "cloud",
+    "agent": {
+      "agent_id": "merchant-dryrun-demo",
+      "public_base_url": "https://shop.example.invalid",
+      "service_endpoint": "https://api.example.invalid"
+    },
+    "well_known": { "agent_card": true, "utp_manifest": true },
+    "webhooks": {
+      "payments": { "path": "/webhook/payments", "verify": "signed_webhook", "replay_window_seconds": 300 }
+    },
+    "delivery": {
+      "digital": { "mode": "download_token", "token_ttl_seconds": 3600, "max_redemptions": 3 },
+      "entitlements": { "revoke_on_refund": true }
+    },
+    "secrets": {
+      "webhook_secret": "env://DSH_WEBHOOK_SECRET"
+    },
+    "observability": { "health_path": "/healthz" }
+  }
+}

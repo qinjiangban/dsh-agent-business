@@ -1,0 +1,266 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "dsh-agent-merchant",
+  "merchant": {
+    "id": "starlight-courses",
+    "name": "星点编程课堂",
+    "legal_name": "深圳星点教育科技有限公司",
+    "jurisdiction": "CN",
+    "intro": "面向初学者的 Python 与数据分析在线课程工作室，售卖视频课程、练习环境月卡、源码资料包与一对一代码陪练，支持下载交付与订阅权益自动开通。",
+    "website": "https://example.com/starlight",
+    "service_area": ["CN"],
+    "languages": ["zh-CN"],
+    "currency": "CNY",
+    "timezone": "Asia/Shanghai",
+    "support": {
+      "hours": "每日 09:00-22:00",
+      "human_channel": "企业微信客服（工号 kf-starlight）",
+      "handoff_rules": [
+        "客户明确要求人工",
+        "涉及争议、投诉或要求赔偿",
+        "单笔订单金额超过 500 元",
+        "折扣申请超过 10%",
+        "退款金额超过 50 元",
+        "支付状态异常或客户声称已付款但系统无记录"
+      ]
+    },
+    "brand_voice": {
+      "tone": "清晰、具体、鼓励；讲内容不讲营销话术",
+      "do": ["给课程大纲与学习路径", "给真实学员反馈口径", "说清有效期与退款政策"],
+      "dont": ["不说\"包学会\"\"包就业\"", "不制造虚假倒计时", "不承诺未验证的答疑时长"]
+    }
+  },
+  "catalog": [
+    {
+      "item_id": "course-python-basic",
+      "type": "digital",
+      "name": "Python 零基础入门视频课（含源码与练习）",
+      "description": "32 节视频 + 全部源码 + 20 道配套练习。购买后签发限时下载令牌，永久观看权益。",
+      "price": { "amount": "199.00", "currency": "CNY", "pricing_type": "fixed" },
+      "variants": [],
+      "availability": { "source": "realtime_tool", "stock": null },
+      "fulfillment": "download",
+      "terms_ref": "policy-digital-delivery",
+      "status": "active"
+    },
+    {
+      "item_id": "lab-monthly",
+      "type": "subscription",
+      "name": "练习环境月卡（云 IDE 练习环境）",
+      "description": "每月 30 天云端练习环境，含全部课程项目模板，可随时取消，取消后当前周期结束即停止。",
+      "price": { "amount": "59.00", "currency": "CNY", "pricing_type": "fixed" },
+      "variants": [],
+      "availability": { "source": "realtime_tool", "stock": null },
+      "fulfillment": "account_activation",
+      "terms_ref": "policy-subscription",
+      "status": "active"
+    },
+    {
+      "item_id": "tutoring-1v1",
+      "type": "service",
+      "name": "一对一代码陪练（1 小时）",
+      "description": "线上 1 小时实时陪练，答疑 + 代码走查。交付物：问题清单 + 改进建议文档。",
+      "price": { "amount": "299.00", "currency": "CNY", "pricing_type": "fixed" },
+      "variants": [],
+      "availability": { "source": "realtime_tool", "stock": null },
+      "fulfillment": "manual_service",
+      "terms_ref": "policy-refund",
+      "status": "active"
+    }
+  ],
+  "policies": [
+    {
+      "policy_id": "policy-digital-delivery",
+      "name": "数字商品交付政策",
+      "summary": "付款核验通过后 1 分钟内签发下载令牌，令牌有效期 24 小时，最多可重发 5 次。未下载可全额退款；已下载不支持退款。",
+      "source": "商家《数字商品交付规则》v1（2026-10-01 生效）",
+      "updated_at": "2026-10-01"
+    },
+    {
+      "policy_id": "policy-refund",
+      "name": "退款与退课政策",
+      "summary": "视频课未下载 7 天内可全额退款，已下载不支持退款；陪练课开课前 24 小时可全额退款，24 小时内退 50%；月卡按未使用天数折算退款。退款申请需 1-3 个工作日审核。",
+      "source": "商家《退换货规则》v2（2026-11-01 生效）",
+      "updated_at": "2026-11-01"
+    },
+    {
+      "policy_id": "policy-subscription",
+      "name": "订阅政策",
+      "summary": "月卡按自然月计，可随时取消，取消后当前已付周期继续有效至结束；不自动续费扣款前 3 天发送提醒。",
+      "source": "商家《订阅服务条款》v1（2026-09-15 生效）",
+      "updated_at": "2026-09-15"
+    },
+    {
+      "policy_id": "policy-dispute",
+      "name": "争议与投诉处理",
+      "summary": "收到投诉后 24 小时内首次响应，48 小时内给出处理方案；争议订单暂停自动交付并转人工。举证材料包括订单快照、客户确认记录、支付核验记录、交付记录。",
+      "source": "商家《客户争议处理办法》v1（2026-10-01 生效）",
+      "updated_at": "2026-10-01"
+    }
+  ],
+  "faq": [
+    {
+      "q": "买完视频课怎么拿到课程？",
+      "a": "付款核验通过后，系统在 1 分钟内给你下载链接，链接 24 小时有效，最多可重发 5 次。",
+      "source": "商家《数字商品交付规则》v1"
+    },
+    {
+      "q": "月卡可以随时取消吗？",
+      "a": "可以。取消后当前已付周期继续有效至结束，之后不再扣款。下次扣款前 3 天会提醒你。",
+      "source": "商家《订阅服务条款》v1"
+    },
+    {
+      "q": "视频课看了一半能退吗？",
+      "a": "已下载不支持退款；未下载 7 天内可全额退款。",
+      "source": "商家《退换货规则》v2"
+    },
+    {
+      "q": "陪练课可以改时间吗？",
+      "a": "开课前 24 小时可免费改期一次；24 小时内改期收 50% 费用。",
+      "source": "商家《退换货规则》v2"
+    }
+  ],
+  "capabilities": {
+    "tier": "checkout_redirect",
+    "tools": [
+      "search_catalog",
+      "get_product",
+      "check_inventory",
+      "check_availability",
+      "calculate_quote",
+      "create_order",
+      "get_order",
+      "cancel_order",
+      "create_checkout",
+      "get_payment_status",
+      "verify_payment_event",
+      "get_fulfillment_status",
+      "deliver_digital_good",
+      "redeem_download_token",
+      "track_shipment",
+      "notify_fulfillment",
+      "confirm_receipt",
+      "create_support_ticket",
+      "request_refund",
+      "handoff_to_human"
+    ],
+    "allowed_actions": ["按标准价建单", "发送支付链接", "查询订单与支付状态", "按政策签发数字商品交付", "按政策解释退款条件"],
+    "approval_required": ["超 500 元订单", "超 10% 折扣", "超 50 元退款", "已交付商品的退款", "改交付时间"],
+    "forbidden_actions": ["修改支付账户", "导出客户全量数据", "代持或代转资金", "跳过付款核验直接交付", "承诺未验证的答疑时长"]
+  },
+  "payments": {
+    "rails": [
+      {
+        "rail_id": "wechatpay",
+        "kind": "wechat_aipay",
+        "status": "connected",
+        "merchant_account_verified": true,
+        "currencies": ["CNY"],
+        "checkout_mode": "payment_link",
+        "callback_verified": true,
+        "notes": "APIv3，回调已验签；主动查询接口已接"
+      }
+    ],
+    "idempotency_key_field": "idempotency_key",
+    "verification_source": "signed_webhook"
+  },
+  "limits": {
+    "max_order_amount": "500.00",
+    "max_discount_pct": 10,
+    "refund_requires_approval_above": "50.00"
+  },
+  "audit": {
+    "order_log": true,
+    "payment_log": true,
+    "actor_id_in_log": true,
+    "retention_days": 180
+  },
+  "utp": {
+    "enabled": true,
+    "role": "merchant",
+    "protocol_version": "1.0",
+    "primitives": {
+      "source": true,
+      "negotiate": true,
+      "purchase": true,
+      "pay": true,
+      "fulfill": true,
+      "resolve": true
+    },
+    "transaction_mode": {
+      "pricing_mode": "fixed",
+      "decision": "direct",
+      "payment_structure": "immediate",
+      "fulfillment_structure": "direct",
+      "relationship_mode": "repeat_contract",
+      "compliance_level": "none"
+    },
+    "mandate_chain": {
+      "intent_ref": true,
+      "order_commitment_ref": true,
+      "payment_authorization_ref": false,
+      "wysiwys": true
+    },
+    "human_control": "confirm_on_threshold",
+    "rollback": {
+      "saga": false,
+      "compensation_defined": true
+    },
+    "dispute": {
+      "level1_auto_compensation": false,
+      "level2_platform_mediation": true,
+      "level3_arbitration": false
+    }
+  },
+  "platforms": ["dsh", "web", "api"],
+  "compliance": {
+    "regulated_category": false,
+    "restricted_items": [],
+    "age_gate": false,
+    "ai_disclosure": true
+  },
+  "dsh": {
+    "runtime": "cloud",
+    "agent": {
+      "agent_id": "merchant-starlight-courses",
+      "public_base_url": "https://shop.example.com",
+      "service_endpoint": "https://api.example.com",
+      "deploy_target": "dsh-cloud"
+    },
+    "well_known": {
+      "agent_card": true,
+      "utp_manifest": true
+    },
+    "webhooks": {
+      "payments": {
+        "path": "/webhook/payments",
+        "verify": "signed_webhook",
+        "replay_window_seconds": 300
+      },
+      "fulfillment": {
+        "path": "/webhook/fulfillment",
+        "verify": "shared_secret"
+      }
+    },
+    "delivery": {
+      "digital": {
+        "mode": "download_token",
+        "token_ttl_seconds": 86400,
+        "max_redemptions": 5
+      },
+      "entitlements": {
+        "service": "cloud-ide-lab",
+        "revoke_on_refund": true
+      }
+    },
+    "secrets": {
+      "payment_private_key": "env://DSH_PAYMENT_PRIVATE_KEY",
+      "webhook_secret": "env://DSH_WEBHOOK_SECRET",
+      "note": "只引用环境变量名，不存值。密钥不进 merchant.json、不进提示词、不进知识库。"
+    },
+    "observability": {
+      "health_path": "/healthz",
+      "alert": "企业微信群告警机器人"
+    }
+  }
+}
