@@ -213,6 +213,14 @@
     }
   },
   "platforms": ["dsh", "web", "api"],
+  "market": {
+    "url": "https://dsh-agent-business.vercel.app",
+    "auto_list": false,
+    "storefront_url": "https://shop.example.com",
+    "categories": ["在线课程", "编程"],
+    "contact": "hello@starlight.example.com",
+    "_说明": "可选功能：上架到智能体市场让买家的 AI 能发现本店。auto_list=true 时启动即自动上架；也可随时在对话里让 Agent 调用 merchant_market_list/unlist 上架或下架。storefront_url 缺省时回退 dsh.agent.public_base_url。"
+  },
   "compliance": {
     "regulated_category": false,
     "restricted_items": [],

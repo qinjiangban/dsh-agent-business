@@ -12,6 +12,8 @@
  */
 import { createRuntime } from './lib/runtime.js'
 import { buildToolDefs } from './lib/tools.js'
+import { registerBackendApi } from './lib/backend.js'
+import { maybeAutoList } from './lib/market.js'
 
 export const name = 'dsh-agent-merchant'
 export const inject = ['tools']
@@ -35,4 +37,17 @@ export function apply(ctx, config = {}) {
   for (const tool of buildToolDefs(runtime)) {
     ctx.tools.register(tool)
   }
+
+  // 商家后台管理面板的 HTTP API。webServer 可能晚于本插件就绪，
+  // 用 ctx.inject 等它激活后再挂路由，避免软取落空后永远不注册。
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], (apiCtx) => {
+      registerBackendApi(apiCtx, runtime, { logger: ctx.logger })
+    })
+  } else {
+    registerBackendApi(ctx, runtime, { logger: ctx.logger })
+  }
+
+  // 可选：market.auto_list=true 时启动即上架市场（fire-and-forget，失败仅告警不阻塞营业）。
+  maybeAutoList(runtime, ctx.logger)
 }

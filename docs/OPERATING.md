@@ -121,6 +121,17 @@ node scripts/compile-runtime.mjs merchant.json dist
     └── tickets.json    # 工单
 ```
 
+### 8.1 商家后台（管理面板）
+
+应用**右侧栏**的「商家后台」标签是账本的实时看板（5 秒自动刷新）：
+
+- 概览：商家身份、档位、限额、merchant.json / 账本路径、校验警告；
+- 商品、订单、收银台、支付事件（含拒绝原因与重试次数）、退款、工单、交付七个列表视图；
+- 引导模式（无 merchant.json）下提供「一键开店」：写入示例档案（dry_run 轨道）后重启应用即进入营业模式；
+- 「重读档案」热重载 merchant.json 与账本，改动配置后无需重启。
+
+后台只是「看」账本；营业动作（下单、核验、退款出账）仍由 Agent 通过工具在会话中执行，退款出账照常走人工审批。后台数据接口为插件自带的同源 HTTP API（`/dsh-agent-merchant-api/*`），依赖宿主的 `webServer` 服务；服务缺失时后台不可用但营业工具不受影响。
+
 - **巡检**：让 Agent 跑 `merchant_audit`（档案校验 + 账本统计 + 限额合规 + 数据文件）。
 - **备份**：定期备份 `merchant.json` + `.merchant-data/`（含 secret.key）。
 - **对账**：`events.json`（verified）与轨道方账单按月核对；差额走人工。

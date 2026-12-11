@@ -19,6 +19,58 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 3. 启动 dsh，你的 Agent 即获得 25 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
 4. 发布 A2A 面：`node scripts/compile-runtime.mjs examples/merchant.example.json dist`，把 `dist/agent-card.json`、`dist/utp-manifest.json` 挂到 `/.well-known/`。
 
+## 商家后台（管理面板）
+
+安装后，应用**右侧栏**会出现「商家后台」标签（v0.2.0 起，桌面应用 0.2.2-rc.x 与 web 均可）：
+
+- **概览**：商家身份、能力档位、营业限额、merchant.json 与账本路径、校验警告；
+- **商品 / 订单 / 收银台 / 支付事件 / 退款 / 工单 / 交付**：账本实时视图，每 5 秒自动刷新；
+- **一键开店**：尚未建档时，可把示例商家档案（dry_run 轨道）写入 `DSH_MERCHANT_FILE`；
+- **重读档案**：修改 merchant.json 后热重载，无需重启。
+
+面板数据来自插件自带的同源 HTTP API（`/dsh-agent-merchant-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
+
+> 面板 API 面向本机商家、同源访问；请勿把应用的 webServer 端口暴露到公网。
+
+## 购物卡（买家侧，v0.3.0）
+
+商家配置完 merchant.json 即可卖货：商品自动获得一张**购物卡**（网页 + JSON 协议），人类买家在浏览器里直接下单，AI 工作台里的 Agent 也能把卡片推荐到对话中。
+
+- **店铺页** `GET /dsh-agent-merchant-api/storefront`：商家全部在售商品卡片墙，人类买家直达；商家后台头部「买家店铺页」一键打开；
+- **单品购物卡页** `GET /dsh-agent-merchant-api/cards/<item_id>.html`：自包含 HTML（可 iframe 嵌入任何页面），含商品、价格、库存、政策摘要、数量与规格选择、「立即购买」按钮；下单走 `POST /cards/<item_id>/order`（账本建单 + 收银台，支付链接由支付轨道给出）；
+- **卡片协议** `GET /dsh-agent-merchant-api/cards/<item_id>` 与 `GET /cards/catalog.json`：`dsh-product-card/1.0` 机器可读卡片，供 AI 工作台 / 外部 Agent 在对话中引用（商家后台「商品」视图可一键复制卡片 JSON）。
+
+三点定位：
+
+1. **轻产品、零托管**：卡片页与店铺页都由商家自己的 dsh 实例同源提供，插件不托管任何页面与数据；
+2. **卡片是展示层，账本是唯一数据源**：价格、库存、政策全部来自 merchant.json；下单仍走账本的幂等键与限额闸门；
+3. **不依赖任何平台**：卡片是自包含 HTML + JSON 协议，任何支持链接 / iframe / 网页的 AI 工作台都能挂载，商家随时可迁。
+
+> 卡片页支付当前为 dry_run 演示轨道（模拟支付链接）；真实轨道由商家支付桥接器注入（见 docs/references/03-payments-runtime.md）。
+
+## 智能体市场（可选上架，对话即可完成）
+
+店头部署到公网后，可上架到**智能体市场**（dsh-agent-business-website 开放目录），让买家在豆包等 AI 工作台里说「买双品牌鞋」就能发现你的店、在对话里直接出购物卡下单。上架下架**全部在 dsh 对话里完成**，无需上网站手动注册：
+
+- **对话指令**：直接对 Agent 说「把店铺上架到市场」→ 调用 `merchant_market_list`；「下架」→ `merchant_market_unlist`；改商品后想立即生效 → `merchant_market_sync`；「查一下市场状态」→ `merchant_market_status`；
+- **自动上架（可选）**：merchant.json 里配置：
+
+```json
+{
+  "market": {
+    "url": "https://你的市场地址",
+    "auto_list": true,
+    "storefront_url": "https://你的店铺公网地址",
+    "categories": ["品类标签"],
+    "contact": "商家联系邮箱（可选）"
+  }
+}
+```
+
+`auto_list=true` 时启动即自动上架（失败仅告警，不阻塞营业）；`storefront_url` 缺省回退 `dsh.agent.public_base_url`；
+- **数据边界**：市场只收「店头 URL + 品类」索引并自行拉取商品卡快照；订单、账本、买家数据永不外发。下架凭本地保存的管理凭证（`manage_token`，写入数据目录 `market-state.json`），下架只移除市场索引，店头与账本不受影响；
+- **本地联调**：`node scripts/demo-market.mjs`（默认对 http://localhost:3000 市场 + http://localhost:3999 模拟店头走完整闭环）。
+
 ## 文档
 
 - [营业手册](docs/OPERATING.md) —— 建档、上线、运维全流程
