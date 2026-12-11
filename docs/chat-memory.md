@@ -54,7 +54,7 @@
 2. 市场网站：Neon 数据层迁移（JSON 文件在 Vercel 不可写持久）、推 GitHub、连 Vercel、配 CRON_SECRET 与 Cron
 3. 曾讨论未落地：插件侧 MCP 适配层（`lib/mcp.js` + `/mcp` 路由）、`merchant export/import` 迁移工具、lib/ 抽成 merchant-core 包
 4. 商家后台可加「市场」视图（当前上/下架走对话工具，状态只落 `market-state.json`）
-5. 域名方向：`dshagent.business`（首选，免备案绑 Vercel）；国内正式运营 → 腾讯云/阿里云轻量 + Docker + 备案域名（`dshagent.cn`）
+5. 域名：已购腾讯云 **agentbus.top**（官网与市场同域，买家 MCP = `https://agentbus.top/api/mcp`）；绑定 Vercel 免备案，国内正式运营备选国内云 + 备案
 
 ## 5. 竞品与社区参考（官网叙事可用）
 
