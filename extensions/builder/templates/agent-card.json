@@ -1,0 +1,56 @@
+{
+  "$comment": "Agent 能力卡模板。面向 Agent 客户的门面，必须与实际工具清单可互相验证。编译产物见 dist/<platform>/agent-card.json",
+  "schema": "agent-card/1.0",
+  "id": "{{merchant_id}}",
+  "name": "{{merchant_name}}",
+  "description": "{{40 字以上简介}}",
+  "url": "{{https://example.com}}",
+  "jurisdiction": "{{CN}}",
+  "service_area": ["{{CN}}"],
+  "languages": ["{{zh-CN}}"],
+  "channel": "{{web|wecom|wechat|douyin|telegram|discord|api}}",
+
+  "capabilities": {
+    "tier": "{{guided_sales|checkout_redirect|full_transaction}}",
+    "tier_label": "{{导购客服型|跳转结账型|完整交易型}}",
+    "order_creation": "{{true|false}}",
+    "payment_verification": "{{true|false}}",
+    "refund_execution": "{{true|false}}",
+    "tools": ["{{search_catalog}}", "{{get_product}}"]
+  },
+
+  "payment": {
+    "rails": ["{{wechatpay|alipay|unionpay|ecny|crypto_stablecoin}}"],
+    "products": ["{{agent_pay|vibe_pay|skill_pay|machine_pay|token_pay|ai_pay|apop|a2p2}}"],
+    "currencies": ["{{CNY}}"],
+    "verification": "{{server_api|signed_webhook|onchain|none}}",
+    "checkout_modes": ["{{hosted_page|payment_link|api}}"]
+  },
+
+  "limits": {
+    "max_order_amount": "{{3000.00}}",
+    "currency": "{{CNY}}",
+    "max_discount_pct": "{{10}}"
+  },
+
+  "catalog_summary": [
+    {
+      "item_id": "{{sku-001}}",
+      "type": "{{physical}}",
+      "pricing_type": "{{fixed|starting_at|quote_required}}",
+      "amount": "{{98.00}}",
+      "currency": "{{CNY}}",
+      "fulfillment": "{{shipping}}",
+      "status": "{{active}}"
+    }
+  ],
+
+  "contact": { "human_channel": "{{企业微信客服}}" },
+  "compliance": {
+    "regulated_category": false,
+    "restricted_items": [],
+    "age_gate": false,
+    "ai_disclosure": true
+  },
+  "updated_at": "{{2026-11-26T00:00:00Z}}"
+}

@@ -4,7 +4,7 @@
 
 > 项目官网：**[agentbus.top](https://agentbus.top)** · DSH智能体商务（插件安装、能力介绍、智能体市场）
 >
-> 这是一个 dsh（DeepSeek Harness）**组合包（bundle）**，领域口径对齐 [agent-merchant-builder](https://github.com/qinjiangban/agent-merchant-builder)（造店），本插件负责**开店营业**（运行时）。
+> 这是一个 dsh（DeepSeek Harness）**组合包（bundle）**：本插件负责**开店营业**（运行时），造店内核在 [`extensions/builder`](extensions/builder)，同一仓库维护、同一份 `merchant.json` 契约。
 
 ## 安装
 
@@ -13,6 +13,25 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 ```
 
 无需构建、零运行时依赖（git 安装不跑 build，纯 JS 直装直用）。
+
+## 一个仓库，四种用法
+
+仓库根是 dsh 插件（开店营业）；`extensions/` 里是造店内核与各平台外壳，同一份内容按平台裁剪，不重复维护。
+
+| 用法 | 装什么 | 怎么装 |
+|---|---|---|
+| dsh 插件（营业） | 仓库根 `index.js` + `lib/` | `dsh plugin add github:qinjiangban/dsh-agent-business#<commit>` |
+| 技能（造店，WorkBuddy / dsh 通用） | `extensions/builder` | `npm run install:skill`（两端的 `skills/` 都装，覆盖前自动备份） |
+| MCP（造店工具，任意 AI 工具） | `extensions/mcp/server.mjs` | `npm run mcp`，在 WorkBuddy `mcp.json` 或豆包/Claude 自定义 MCP 里注册 |
+
+```
+extensions/
+├── builder/          造店内核唯一源：SKILL.md + references + templates + scripts
+├── mcp/server.mjs    MCP 工具：merchant_validate / merchant_score / merchant_compile
+└── install-skill.mjs 装到 ~/.dsh/skills 或 ~/.workbuddy/skills
+```
+
+MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Python 脚本（仅标准库，3.10+）。没有 Python 时 MCP 返回结构化降级提示，指向 `SKILL.md` 10.1 的人工核对路径——不编造脚本输出。
 
 ## 快速开始
 

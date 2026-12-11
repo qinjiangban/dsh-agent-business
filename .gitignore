@@ -4,4 +4,7 @@ dist/
 merchant.json
 .merchant-data/
 *.log
+*.bak-*
+__pycache__/
+*.pyc
 .DS_Store

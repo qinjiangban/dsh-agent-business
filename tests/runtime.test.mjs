@@ -9,6 +9,10 @@ import { createRuntime } from '../lib/runtime.js'
 const here = dirname(fileURLToPath(import.meta.url))
 const fixture = JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8'))
 
+// 测试不继承外部商家档案路径：本地开发常设 DSH_MERCHANT_FILE，
+// 会把「无档案进引导模式」的用例带成 live。
+delete process.env.DSH_MERCHANT_FILE
+
 test('运行时：无档案进入引导模式并可建档', () => {
   const baseDir = mkdtempSync(join(tmpdir(), 'dsh-am-'))
   const savedEnv = process.env.DSH_WEBHOOK_SECRET

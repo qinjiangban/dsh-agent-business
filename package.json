@@ -34,6 +34,7 @@
     "locale/*.json",
     "docs",
     "examples",
+    "extensions",
     "icon.svg"
   ],
   "engines": {
@@ -43,7 +44,9 @@
     "check": "node --check index.js && node --check client.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/backend.js && node --check lib/cards.js",
     "test": "node --test \"tests/*.test.mjs\"",
     "validate": "node scripts/validate-merchant.mjs",
-    "compile": "node scripts/compile-runtime.mjs"
+    "compile": "node scripts/compile-runtime.mjs",
+    "install:skill": "node extensions/install-skill.mjs",
+    "mcp": "node extensions/mcp/server.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": ">=0.1.0",
