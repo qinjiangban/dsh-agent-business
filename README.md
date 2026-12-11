@@ -2,7 +2,9 @@
 
 **智能体商家云插件**：让 dsh Agent 成为可收付款、可履约交付、可对接外部用户与外部 Agent（A2A/UTP）的商家云 Agent。
 
-这是一个 dsh（DeepSeek Harness）**组合包（bundle）**，领域口径对齐 [agent-merchant-builder](https://github.com/qinjiangban/agent-merchant-builder)（造店），本插件负责**开店营业**（运行时）。
+> 项目官网：**[agentbus.top](https://agentbus.top)** · DSH智能体商务（插件安装、能力介绍、智能体市场）
+>
+> 这是一个 dsh（DeepSeek Harness）**组合包（bundle）**，领域口径对齐 [agent-merchant-builder](https://github.com/qinjiangban/agent-merchant-builder)（造店），本插件负责**开店营业**（运行时）。
 
 ## 安装
 

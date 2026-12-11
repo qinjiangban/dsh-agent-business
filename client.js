@@ -172,7 +172,13 @@
             h("div", { className: "mam-section-body" },
               h(Kv, { k: "merchant.json", v: data.config?.merchantFile }),
               h(Kv, { k: "账本目录", v: data.config?.dataDir }),
-              h(Kv, { k: "密钥来源", v: data.config?.secretSource }))),
+              h(Kv, { k: "密钥来源", v: data.config?.secretSource }),
+              h("a", {
+                href: "https://agentbus.top",
+                target: "_blank",
+                rel: "noopener",
+                style: { color: "#3370ff", fontSize: 12.5, textDecoration: "none" },
+              }, "项目官网 agentbus.top · DSH智能体商务 ↗"))),
           warnings.length > 0
             ? h("div", { className: "mam-error" }, "校验警告：" + warnings.join("；"))
             : null)
