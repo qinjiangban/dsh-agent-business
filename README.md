@@ -1,6 +1,6 @@
-# dsh-agent-merchant
+# dsh-agent-business
 
-**智能体商家云插件**：让 dsh Agent 成为可收付款、可履约交付、可对接外部用户与外部 Agent（A2A/UTP）的商家云 Agent。
+**DSH智能体商务插件**：让 dsh Agent 成为可收付款、可履约交付、可对接外部用户与外部 Agent（A2A/UTP）的商家云 Agent。
 
 > 项目官网：**[agentbus.top](https://agentbus.top)** · DSH智能体商务（插件安装、能力介绍、智能体市场）
 >
@@ -35,10 +35,23 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 ## 快速开始
 
-1. 准备 `merchant.json`（复制 `examples/merchant.example.json` 修改）。
+1. 准备商家自己的 `merchant.json`（可用 [agentbus.top](https://agentbus.top) 造店，或按 `docs/references/01-merchant-state.md` 手写；不要用示例数据营业）。
 2. 放到 dsh 启动目录，或设置 `DSH_MERCHANT_FILE`。
-3. 启动 dsh，你的 Agent 即获得 25 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
-4. 发布 A2A 面：`node scripts/compile-runtime.mjs examples/merchant.example.json dist`，把 `dist/agent-card.json`、`dist/utp-manifest.json` 挂到 `/.well-known/`。
+3. 启动 dsh，你的 Agent 即获得 33 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
+4. 发布 A2A 面：`node scripts/compile-runtime.mjs <你的 merchant.json> dist`，把 `dist/agent-card.json` 挂到 `/.well-known/agent-card.json`，`dist/utp-profile.json` 挂到 `/.well-known/utp`。
+
+## 公网部署（云端 dsh）
+
+插件端点挂在宿主 webServer 上，商家把宿主端口配成公网可达即可，**不需要另起服务**。
+
+上线前配两个环境变量（平台密钥管理，不进 merchant.json）：
+
+| 变量 | 用途 | 不配的后果 |
+|---|---|---|
+| `DSH_MERCHANT_API_KEY` | 买家/外部 Agent 下单（写入面） | 写接口 fail-closed（503），商品仍可浏览 |
+| `DSH_ADMIN_TOKEN` | 商家面板（管理面） | 公网访问 `/orders` 等被拒；本机不受影响 |
+
+权限分四层：发现面公开、读面公开、写面要 key、管理面要 token 或本机。限流按面分桶。详见 `docs/references/02-cloud-deploy.md` 的「鉴权与权限边界」。
 
 ## 商家后台（管理面板）
 
@@ -46,10 +59,10 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 - **概览**：商家身份、能力档位、营业限额、merchant.json 与账本路径、校验警告；
 - **商品 / 订单 / 收银台 / 支付事件 / 退款 / 工单 / 交付**：账本实时视图，每 5 秒自动刷新；
-- **一键开店**：尚未建档时，可把示例商家档案（dry_run 轨道）写入 `DSH_MERCHANT_FILE`；
+- **不再写入示例档案**：引导模式下只提示准备真实 `merchant.json`（可用 agentbus.top 造店），避免演示数据进入营业；
 - **重读档案**：修改 merchant.json 后热重载，无需重启。
 
-面板数据来自插件自带的同源 HTTP API（`/dsh-agent-merchant-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
+面板数据来自插件自带的同源 HTTP API（`/dsh-agent-business-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
 
 > 面板 API 面向本机商家、同源访问；请勿把应用的 webServer 端口暴露到公网。
 
@@ -57,9 +70,9 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 商家配置完 merchant.json 即可卖货：商品自动获得一张**购物卡**（网页 + JSON 协议），人类买家在浏览器里直接下单，AI 工作台里的 Agent 也能把卡片推荐到对话中。
 
-- **店铺页** `GET /dsh-agent-merchant-api/storefront`：商家全部在售商品卡片墙，人类买家直达；商家后台头部「买家店铺页」一键打开；
-- **单品购物卡页** `GET /dsh-agent-merchant-api/cards/<item_id>.html`：自包含 HTML（可 iframe 嵌入任何页面），含商品、价格、库存、政策摘要、数量与规格选择、「立即购买」按钮；下单走 `POST /cards/<item_id>/order`（账本建单 + 收银台，支付链接由支付轨道给出）；
-- **卡片协议** `GET /dsh-agent-merchant-api/cards/<item_id>` 与 `GET /cards/catalog.json`：`dsh-product-card/1.0` 机器可读卡片，供 AI 工作台 / 外部 Agent 在对话中引用（商家后台「商品」视图可一键复制卡片 JSON）。
+- **店铺页** `GET /dsh-agent-business-api/storefront`：商家全部在售商品卡片墙，人类买家直达；商家后台头部「买家店铺页」一键打开；
+- **单品购物卡页** `GET /dsh-agent-business-api/cards/<item_id>.html`：自包含 HTML（可 iframe 嵌入任何页面），含商品、价格、库存、政策摘要、数量与规格选择、「立即购买」按钮；下单走 `POST /cards/<item_id>/order`（账本建单 + 收银台，支付链接由支付轨道给出）；
+- **卡片协议** `GET /dsh-agent-business-api/cards/<item_id>` 与 `GET /cards/catalog.json`：`dsh-product-card/1.0` 机器可读卡片，供 AI 工作台 / 外部 Agent 在对话中引用（商家后台「商品」视图可一键复制卡片 JSON）。
 
 三点定位：
 
@@ -92,10 +105,17 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 - **数据边界**：市场只收「店头 URL + 品类」索引并自行拉取商品卡快照；订单、账本、买家数据永不外发。下架凭本地保存的管理凭证（`manage_token`，写入数据目录 `market-state.json`），下架只移除市场索引，店头与账本不受影响；
 - **本地联调**：`node scripts/demo-market.mjs`（默认对 http://localhost:3000 市场 + http://localhost:3999 模拟店头走完整闭环）。
 
+## UTP 面
+
+- **Profile**：`GET /.well-known/utp` 发布规范 Profile（`utp.version`、六维 `supported_mode_range`、`services`（rest/mcp/a2a）、`primitives`（含 `authorization` 与 `actions{mandate}`）、`roles`）；
+- **Mandate**：Pay 原语按 identity-authorization 章实现——三类 `vct`、`checkout_hash`/`transaction_id` 绑定、JWS Detached + ES256 + JCS，错误码 `MANDATE_*`；选择性披露（SD-JWT `_sd` / kb-jwt）尚未实现；
+- **标识**：`trade_context_id`（`utp-ctx-`）与 `transaction_id`（`utp-txn-`）两级；`defer_complete` + `complete_order` 对应 purchase 的 create → complete 两段式；
+- **表述纪律**：只能说「按 UTP 规范字段实现、未通过一致性验证」，不能说「符合 UTP 规范」或「通过 UTP 认证」。逐项差距见 `docs/references/12-utp-conformance.md`。
+
 ## 文档
 
 - [营业手册](docs/OPERATING.md) —— 建档、上线、运维全流程
-- [参考：云端论点](docs/references/00-cloud-thesis.md) · [商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md)
+- [参考：云端论点](docs/references/00-cloud-thesis.md) · [商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md) · [UTP 规范一致性检查](docs/references/12-utp-conformance.md) · [lightvela 云端部署](docs/references/14-lightvela-deploy.md)
 
 ## 安全边界（重要）
 

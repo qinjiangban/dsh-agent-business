@@ -8,7 +8,7 @@
 | 层 | 文件/能力 | 作用 |
 |---|---|---|
 | 发现 | `agent-card.json`（`/.well-known/agent-card.json`） | 机器可读门面：你是谁、卖什么、什么档位、怎么付 |
-| 语义 | `utp-manifest.json`（`/.well-known/utp-manifest.json`） | UTP-M 六原语声明：交易用公共语言 |
+| 语义 | `utp-manifest.json`（`/.well-known/utp`） | UTP-M 六原语声明：交易用公共语言 |
 | 传输 | MCP / OpenAPI（按 `tools.json` 暴露） | 实际下单、查状态、核身份 |
 | 信任 | `get_agent_identity` + 三层授权凭证链 | 谁在买、持什么授权、怎么定责 |
 
@@ -27,7 +27,7 @@
 
 ## 3. utp-manifest.json 的发布
 
-- 由 `compile_runtime.py` 生成，发布到 `/.well-known/utp-manifest.json`。
+- 由 `compile_runtime.py` 生成，发布到 `/.well-known/utp`。
 - `primitives` 六项每项 `supported` 必须与 `tools.json` 逐项一致（校验器强制）。
 - 对外只说"**已按 UTP 六原语口径实现**"，不得说"已通过 UTP 认证"（认证需官方提案与认证流程）。
 - `utp.certified` 字段不得自行声明。
@@ -79,7 +79,7 @@ A2A 场景最容易被漏掉的工具。没有它，你不知道是谁在买、�
 ## 9. 对接自检
 
 - [ ] `/.well-known/agent-card.json` 可公开访问，内容与 `tools.json` 一致
-- [ ] `/.well-known/utp-manifest.json` 可公开访问，`primitives` 与工具清单逐项一致
+- [ ] `/.well-known/utp` 可公开访问，`primitives` 与工具清单逐项一致
 - [ ] MCP/OpenAPI 已暴露，写接口幂等键生效
 - [ ] `get_agent_identity` 已接通：无身份调用被拒（实测）
 - [ ] 三层授权凭证链可从支付授权回溯到原始意图（实测）

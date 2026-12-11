@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_by": "dsh-agent-merchant",
+  "generated_by": "dsh-agent-business",
   "merchant": {
     "id": "starlight-courses",
     "name": "星点编程课堂",

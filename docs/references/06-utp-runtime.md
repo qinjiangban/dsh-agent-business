@@ -4,6 +4,15 @@
 > 本文件依据公开发布材料整理，属**工程实现口径**，不等于协议规范原文；正式接入前以 UTP 官方规范与提案流程为准。
 > 与 agent-merchant-builder 的 `09-utp-alignment.md` 同口径，本文件聚焦**云端运行时的接口映射**。
 
+## 0. 规范落点（2026-07-29 drafting）
+
+- **Profile**：发布在 `https://{domain}/.well-known/utp`，字段为 `$schema` + `utp.version` + `supported_mode_range`（六维 L0–L3）+ `services[]`（rest / mcp / a2a）+ `primitives` + `roles`。本插件由 `lib/a2a.js` 的 `buildUtpProfile()` 生成，`GET /.well-known/utp` 直出；`/.well-known/utp-manifest.json` 为同内容兼容副本。
+- **Action 命名**：工具描述自动追加规范标识。已按规范原文确认到 Action 级的两组是 `utp.source.search` / `utp.source.lookup`、`utp.pay.initiate` / `utp.pay.query` / `utp.pay.confirm`；其余原语暂标注到 Primitive 级（`utp.purchase` 等），待逐原语核对规范页后收紧。
+- **Mandate Chain**：`lib/mandate-sd-jwt.js` 按 identity-authorization 章实现——三类 `vct`（`mandate.checkout.1` / `mandate.payment.1` / `mandate.operation.1`）、`checkout_jwt → checkout_hash → payment.transaction_id` 同值绑定、JWS Detached Payload + ES256 + RFC 8785 JCS、规范错误码（`MANDATE_REQUIRED` / `MANDATE_CHAIN_BROKEN` / `MANDATE_SCOPE_MISMATCH` 等）。`lib/mandate.js` 是门面，提供 `buildMandateChain()` 与 `assertMandateChain()`。**未实现 SD-JWT 选择性披露与 kb-jwt**，对外只写"字段、绑定与签名对齐规范"。
+- **两级标识**：订单带 `trade_context_id`（`utp-ctx-` + uuidv4）；`create_order` 默认内联 complete，也支持 `defer_complete=true` 建草案，再由 `complete_order` 生成 `transaction_id`（`utp-txn-` + uuidv4）。草案无 `transaction_id` 时不能建收银台（`PURCHASE.COMPLETE.REQUIRED`）。
+- **错误信封**：失败结果带 `error{code,severity,message,details,retryable,retry_after,request_id,timestamp}`，旧顶层 `code/message` 保留兼容。
+- **不声明 `signing_keys`**：本插件尚未实现消息级签名，Profile 不写该字段，避免虚报能力。
+
 ## 1. UTP 是什么、不是什么
 
 **是**：交易执行层——一笔交易该怎么走完：流程秩序、状态管理、失败回滚、信任背书。

@@ -15,6 +15,40 @@
 
 一句话：**支付宝和微信是"今天能接的收单产品"，银联和京东更偏"协议与生态"**。别把"发布了一个协议"说成"商家今天就能接入"。
 
+## 支付宝 AI 付（商家侧）
+
+官方流程分两段，**插件只做商家段**：
+
+```
+商家服务端  --alipay.trade.order.prepay-->  支付宝  --> prepay_id
+智能体平台  --alipay.trade.agent.pay----->  加签     --> orderStr --> 唤起支付宝
+支付宝      --异步通知 notify_url-------->  商家服务端（验签后调 verify_payment_event）
+```
+
+`rail.config` 需要四项，缺一项就只返回 `blocked` 说明，不会生成支付请求：
+
+```jsonc
+{
+  "rail_id": "alipay",
+  "kind": "alipay_aipay",
+  "status": "connected",
+  "callback_verified": true,
+  "config": {
+    "app_id": "2021...",
+    "private_key_ref": "env://ALIPAY_APP_PRIVATE_KEY",
+    "alipay_public_key_ref": "env://ALIPAY_PUBLIC_KEY",
+    "notify_url": "https://你的域名/webhook/payments/alipay",
+    "seller_id": "2088..."            // 可选
+  }
+}
+```
+
+- 密钥只接受 `env://`，写成明文会被校验器报错；
+- `create_checkout` 会生成**已签名的 prepay 请求**（`kind_payload.prepay_request`），桥接器 POST 到网关即可拿 `prepay_id`；
+- 异步通知先由 `lib/alipay.js` 的 `verifyNotify()` 用支付宝公钥做 RSA2 验签，再 `notifyToEvent()` 归一化成内部事件，最后调 `verify_payment_event` 入账；
+- 主动查单用 `queryTrade()`，只作为兜底，不作为最终到账依据；
+- 官方明确**不支持沙箱**，且需签约「智能体代理支付」+ APP 支付；`agent_id` 要找支付宝 BD 做 KYA 申请后下发，`agent.pay` 加签属于智能体平台职责。
+
 ## 2. 选型：先问四句，再落表
 
 1. 用户主要在哪个生态：支付宝 / 微信 / 银联 / 京东 / 自有 App / 纯 API？

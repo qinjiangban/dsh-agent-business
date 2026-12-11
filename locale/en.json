@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Agent Merchant",
+    "title": "DSH Agent Business",
     "description": "Turns a dsh agent into a merchant cloud agent: catalog and quotes, orders and payments, digital fulfillment, support and refunds, and A2A/UTP-facing surfaces for external users and agents.",
     "detail": "docs/DETAIL.md"
   }

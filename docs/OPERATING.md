@@ -1,4 +1,4 @@
-# 营业手册 · dsh-agent-merchant
+# 营业手册 · dsh-agent-business
 
 > 造店用 agent-merchant-builder，开店用本插件。本手册覆盖从建档到 7×24 营业的完整流程。
 > 参考编号：00-08 见 `docs/references/`，工具级契约见 `08-tool-contracts.md`。
@@ -14,7 +14,7 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 | 模式 | 触发条件 | 已注册工具 |
 |---|---|---|
 | 引导（bootstrap） | 找不到 merchant.json / 校验失败 | `bootstrap_merchant`、`get_agent_identity`、`merchant_audit` |
-| 营业（live） | merchant.json 校验通过 | 白名单内全部商家工具（25 个，档位闸门生效） |
+| 营业（live） | merchant.json 校验通过 | 白名单内全部商家工具（33 个，档位闸门生效） |
 
 建档三种方式（任选其一）：
 
@@ -78,7 +78,7 @@ merchant.json 的 `payments.rails[]` 声明轨道：`alipay_aipay` / `wechat_aip
 ```sh
 node scripts/compile-runtime.mjs merchant.json dist
 # dist/agent-card.json     → 发布到 /.well-known/agent-card.json
-# dist/utp-manifest.json   → 发布到 /.well-known/utp-manifest.json
+# dist/utp-profile.json   → 发布到 /.well-known/utp
 # dist/endpoints.json      → 支付/交付回调端点与桥接器提示
 ```
 
@@ -127,10 +127,10 @@ node scripts/compile-runtime.mjs merchant.json dist
 
 - 概览：商家身份、档位、限额、merchant.json / 账本路径、校验警告；
 - 商品、订单、收银台、支付事件（含拒绝原因与重试次数）、退款、工单、交付七个列表视图；
-- 引导模式（无 merchant.json）下提供「一键开店」：写入示例档案（dry_run 轨道）后重启应用即进入营业模式；
+- 引导模式（无 merchant.json）下不提供示例档案写入：请提供商家自己的 `merchant.json` 后重启或点「重读档案」；
 - 「重读档案」热重载 merchant.json 与账本，改动配置后无需重启。
 
-后台只是「看」账本；营业动作（下单、核验、退款出账）仍由 Agent 通过工具在会话中执行，退款出账照常走人工审批。后台数据接口为插件自带的同源 HTTP API（`/dsh-agent-merchant-api/*`），依赖宿主的 `webServer` 服务；服务缺失时后台不可用但营业工具不受影响。
+后台只是「看」账本；营业动作（下单、核验、退款出账）仍由 Agent 通过工具在会话中执行，退款出账照常走人工审批。后台数据接口为插件自带的同源 HTTP API（`/dsh-agent-business-api/*`），依赖宿主的 `webServer` 服务；服务缺失时后台不可用但营业工具不受影响。
 
 - **巡检**：让 Agent 跑 `merchant_audit`（档案校验 + 账本统计 + 限额合规 + 数据文件）。
 - **备份**：定期备份 `merchant.json` + `.merchant-data/`（含 secret.key）。

@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { validateMerchant, normalizeMerchant } from '../lib/schema.js'
-import { buildAgentCard, buildUtpManifest, buildEndpointInventory, buildBridgeHint } from '../lib/a2a.js'
+import { buildAgentCard, buildUtpProfile, buildUtpRuntime, buildEndpointInventory, buildBridgeHint } from '../lib/a2a.js'
 
 const file = process.argv[2]
 const outDir = process.argv[3] ?? 'dist'
@@ -25,7 +25,9 @@ const merchant = normalizeMerchant(raw)
 
 mkdirSync(outDir, { recursive: true })
 writeFileSync(join(outDir, 'agent-card.json'), JSON.stringify(buildAgentCard(merchant), null, 2))
-writeFileSync(join(outDir, 'utp-manifest.json'), JSON.stringify(buildUtpManifest(merchant), null, 2))
+writeFileSync(join(outDir, 'utp-profile.json'), JSON.stringify(buildUtpProfile(merchant), null, 2))
+writeFileSync(join(outDir, 'utp-manifest.json'), JSON.stringify(buildUtpProfile(merchant), null, 2))
+writeFileSync(join(outDir, 'utp-runtime.json'), JSON.stringify(buildUtpRuntime(merchant), null, 2))
 writeFileSync(join(outDir, 'endpoints.json'), JSON.stringify({ ...buildEndpointInventory(merchant), bridge: buildBridgeHint(merchant) }, null, 2))
 writeFileSync(join(outDir, 'report.txt'), [
   `merchant: ${merchant.merchant?.name} (${merchant.merchant?.id})`,
@@ -36,7 +38,7 @@ writeFileSync(join(outDir, 'report.txt'), [
   ...report.warnings.map(w => `  - [${w.path}] ${w.message}`),
 ].join('\n'))
 
-console.log(`✓ 已生成 ${outDir}/agent-card.json、utp-manifest.json、endpoints.json、report.txt`)
+console.log(`✓ 已生成 ${outDir}/agent-card.json、utp-profile.json、utp-runtime.json、endpoints.json、report.txt`)
 if (report.errors.length > 0) {
   console.warn(`⚠ 校验有 ${report.errors.length} 个错误，产物仅供参考`)
   process.exit(1)

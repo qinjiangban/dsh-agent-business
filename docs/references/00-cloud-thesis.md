@@ -5,7 +5,7 @@
 
 ## 1. 两个阶段，两类工作
 
-| | agent-merchant-builder（造店） | dsh-agent-merchant（开店营业，本插件） |
+| | agent-merchant-builder（造店） | dsh-agent-business（开店营业，本插件） |
 |---|---|---|
 | 目标 | 把商户挤成可编译的 `merchant.json` + 多平台能力包 | 把同一份 `merchant.json` 在 dsh 云端跑起来 |
 | 交付 | 九件能力包 + 出厂评分 | dist/ 云端产物 + 部署 + 持续营业 |
@@ -41,7 +41,7 @@
 
 - 对话入口（用户侧）
 - `/.well-known/agent-card.json`（发现）
-- `/.well-known/utp-manifest.json`（交易语义声明）
+- `/.well-known/utp`（交易语义声明）
 - `/webhook/payments/<rail>`（支付回调）
 - MCP / OpenAPI 工具面（A2A 下单）
 

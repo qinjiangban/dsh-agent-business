@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeMerchant } from '../lib/schema.js'
-import { buildAgentCard, buildUtpManifest, buildEndpointInventory, buildBridgeHint, UTP_TOOL_MAP } from '../lib/a2a.js'
+import { buildAgentCard, buildUtpProfile, buildUtpRuntime, buildEndpointInventory, buildBridgeHint, UTP_TOOL_MAP, UTP_ACTION_MAP } from '../lib/a2a.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const merchant = normalizeMerchant(JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')))
@@ -19,14 +19,44 @@ test('Agent Card：结构完整、技能来自目录', () => {
   assert.equal(card.legal.ai_disclosure, true)
 })
 
-test('UTP 清单：六原语全部映射到工具', () => {
-  const m = buildUtpManifest(merchant)
+test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {
+  const p = buildUtpProfile(merchant)
+  assert.equal(p.$schema, 'https://ut-protocol.com/schemas/discovery/profile.json')
+  assert.equal(p.utp.version, '2026-07-01')
+
+  const dims = ['pricing_mode', 'decision_path', 'payment_structure', 'fulfillment_structure', 'relationship_mode', 'compliance_level']
+  for (const d of dims) {
+    assert.ok(Array.isArray(p.utp.supported_mode_range[d]), `缺少维度 ${d}`)
+    assert.ok(p.utp.supported_mode_range[d].length > 0)
+    assert.match(p.utp.supported_mode_range[d][0], /^L[0-3]$/)
+  }
+
+  const transports = p.utp.services.map((s) => s.transport)
+  assert.deepEqual(transports.sort(), ['a2a', 'mcp', 'rest'])
+  for (const s of p.utp.services) assert.match(s.endpoint, /^https:\/\//)
+
+  for (const k of ['source', 'negotiate', 'purchase', 'pay', 'fulfill', 'resolve']) {
+    assert.ok(p.utp.primitives[`utp.${k}`], `缺少 ${k}`)
+    assert.equal(p.utp.primitives[`utp.${k}`][0].version, '2026-07-01')
+    assert.ok(Array.isArray(p.utp.primitives[`utp.${k}`][0].extensions))
+  }
+  assert.equal(p.utp.primitives['utp.pay'][0].authorization.scope, 'pay:initiate')
+  assert.equal(p.utp.primitives['utp.pay'][0].authorization.required, true)
+  assert.equal(p.utp.primitives['utp.pay'][0].actions.initiate.mandate, 'payment')
+  assert.equal(p.utp.primitives['utp.purchase'][0].actions.complete.mandate, 'checkout')
+  assert.equal(p.utp.roles.seller.primitives.length, 6)
+  assert.equal(p.signing_keys, undefined)
+})
+
+test('UTP 运行时视图：六原语全部映射到工具', () => {
+  const m = buildUtpRuntime(merchant)
   for (const p of ['source', 'negotiate', 'purchase', 'pay', 'fulfill', 'resolve']) {
     assert.ok(m.primitives[p].enabled)
     assert.ok(m.primitives[p].tools.length > 0, `${p} 无工具映射`)
   }
-  assert.equal(m.role, 'merchant')
-  assert.equal(m.protocol_version, '1.0')
+  assert.equal(m.protocol_version, '2026-07-01')
+  assert.equal(UTP_ACTION_MAP.create_checkout, 'utp.pay.initiate')
+  assert.equal(UTP_ACTION_MAP.search_catalog, 'utp.source.search')
 })
 
 test('UTP 工具映射与账本工具面一致', () => {
@@ -39,6 +69,7 @@ test('端点清单：well-known 与回调路径', () => {
   const inv = buildEndpointInventory(merchant)
   const paths = inv.endpoints.map(e => e.path)
   assert.ok(paths.includes('/.well-known/agent-card.json'))
+  assert.ok(paths.includes('/.well-known/utp'))
   assert.ok(paths.includes('/.well-known/utp-manifest.json'))
   assert.ok(paths.includes('/webhook/payments'))
   assert.ok(paths.includes('/healthz'))

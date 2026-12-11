@@ -28,6 +28,27 @@ function tmp() {
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
+/** 轻量响应对象：记录状态码与解析后的 body。 */
+function mkRes() {
+  const res = new EventEmitter()
+  res.destroyed = false
+  res.writableEnded = false
+  res.writeHead = (status, headers) => {
+    res.status = status
+    res.headers = headers
+  }
+  res.end = (buf) => {
+    res.writableEnded = true
+    const s = buf.toString('utf8')
+    try {
+      res.data = JSON.parse(s)
+    } catch {
+      res.text = s
+    }
+  }
+  return res
+}
+
 test('后台 API：live 模式 overview / 列表 / icon / 404', async () => {
   const { dir, cleanup } = tmp()
   try {
@@ -64,14 +85,14 @@ test('后台 API：live 模式 overview / 列表 / icon / 404', async () => {
     assert.equal(nf.body.code, 'NOT_FOUND')
 
     const boot = await h({ path: '/bootstrap', method: 'POST' })
-    assert.equal(boot.status, 409)
-    assert.equal(boot.body.code, 'ALREADY_LIVE')
+    assert.equal(boot.status, 410)
+    assert.equal(boot.body.code, 'BOOTSTRAP_REMOVED')
   } finally {
     cleanup()
   }
 })
 
-test('后台 API：bootstrap 引导模式一键开店 → live', async () => {
+test('后台 API：/bootstrap 已停用，不再写入示例档案', async () => {
   const { dir, cleanup } = tmp()
   try {
     const merchantFile = join(dir, 'merchant.json')
@@ -80,14 +101,11 @@ test('后台 API：bootstrap 引导模式一键开店 → live', async () => {
 
     const h = createBackendHandler(rt)
     const boot = await h({ path: '/bootstrap', method: 'POST' })
-    assert.equal(boot.status, 200)
-    assert.equal(boot.body.ok, true)
-    assert.equal(rt.mode, 'live')
-    assert.ok(existsSync(merchantFile))
-
-    const ov = await h({ path: '/overview', method: 'GET' })
-    assert.equal(ov.body.mode, 'live')
-    assert.equal(ov.body.identity.merchant_id, 'starlight-courses')
+    assert.equal(boot.status, 410)
+    assert.equal(boot.body.ok, false)
+    assert.equal(boot.body.code, 'BOOTSTRAP_REMOVED')
+    assert.equal(existsSync(merchantFile), false)
+    assert.equal(rt.mode, 'bootstrap')
   } finally {
     cleanup()
   }
@@ -130,10 +148,10 @@ test('后台 API：registerBackendApi 装配 fake webServer 的 HTTP 层', async
   const { dir, cleanup } = tmp()
   try {
     const rt = liveRuntime(dir)
-    let captured = null
+    const captured = {}
     const fakeServer = {
       register(spec) {
-        captured = spec
+        captured[spec.path] = spec
         return () => {}
       },
     }
@@ -147,9 +165,11 @@ test('后台 API：registerBackendApi 装配 fake webServer 的 HTTP 层', async
     }
     const dispose = registerBackendApi(ctx, rt)
     assert.equal(typeof dispose, 'function')
-    assert.ok(captured)
-    assert.equal(captured.kind, 'prefix')
-    assert.equal(captured.path, API_PATH)
+    const api = captured[API_PATH]
+    assert.ok(api)
+    assert.equal(api.kind, 'prefix')
+    assert.equal(api.path, API_PATH)
+    assert.ok(captured['/.well-known'], 'UTP Profile 路由未注册')
 
     // 通过捕获的 handler 走一遍 HTTP 请求/响应装配
     let resData = null
@@ -168,11 +188,43 @@ test('后台 API：registerBackendApi 装配 fake webServer 的 HTTP 层', async
     const req = new EventEmitter()
     req.method = 'GET'
     req.url = API_PATH + '/overview'
-    await captured.handler(req, res)
+    await api.handler(req, res)
     assert.equal(resStatus, 200)
     assert.equal(resData.mode, 'live')
     assert.equal(resData.identity.name, '联调演示店')
     assert.match(res.headers['content-type'], /application\/json/)
+
+    // /.well-known/utp 返回规范 Profile
+    let wkStatus = 0
+    let wkData = null
+    const wkRes = new EventEmitter()
+    wkRes.destroyed = false
+    wkRes.writableEnded = false
+    wkRes.writeHead = (status) => { wkStatus = status }
+    wkRes.end = (buf) => { wkRes.writableEnded = true; wkData = JSON.parse(buf.toString('utf8')) }
+    const wkReq = new EventEmitter()
+    wkReq.method = 'GET'
+    wkReq.url = '/.well-known/utp'
+    await captured['/.well-known'].handler(wkReq, wkRes)
+    assert.equal(wkStatus, 200)
+    assert.equal(wkData.$schema, 'https://ut-protocol.com/schemas/discovery/profile.json')
+    assert.ok(wkData.utp.supported_mode_range.pricing_mode.length > 0)
+
+    // /.well-known/agent-card.json 也要能出（市场注册与外部发现的前提）
+    let acStatus = 0
+    let acData = null
+    const acRes = new EventEmitter()
+    acRes.destroyed = false
+    acRes.writableEnded = false
+    acRes.writeHead = (status) => { acStatus = status }
+    acRes.end = (buf) => { acRes.writableEnded = true; acData = JSON.parse(buf.toString('utf8')) }
+    const acReq = new EventEmitter()
+    acReq.method = 'GET'
+    acReq.url = '/.well-known/agent-card.json'
+    await captured['/.well-known'].handler(acReq, acRes)
+    assert.equal(acStatus, 200)
+    assert.ok(acData.name)
+    assert.ok(Array.isArray(acData.skills))
   } finally {
     cleanup()
   }
@@ -185,6 +237,68 @@ test('后台 API：webServer 缺失时优雅降级（不抛错、返回空清理
     const ctx = { get: () => undefined, logger: { warn() {} } }
     const dispose = registerBackendApi(ctx, rt)
     assert.equal(typeof dispose, 'function')
+  } finally {
+    cleanup()
+  }
+})
+
+test('云端入口：/healthz 与 /webhook/payments（JSON 桥接模式）', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const captured = {}
+    const fakeServer = {
+      register(spec) {
+        captured[spec.path] = spec
+        return () => {}
+      },
+    }
+    const ctx = {
+      get: (name) => (name === 'webServer' ? fakeServer : undefined),
+      effect: (fn) => {
+        fn()
+        return () => {}
+      },
+      logger: { warn() {} },
+    }
+    registerBackendApi(ctx, rt)
+    assert.ok(captured['/webhook'], 'webhook 路由未注册')
+    assert.ok(captured['/healthz'], 'healthz 路由未注册')
+
+    const hRes = mkRes()
+    const hReq = new EventEmitter()
+    hReq.method = 'GET'
+    hReq.url = '/healthz'
+    await captured['/healthz'].handler(hReq, hRes)
+    assert.equal(hRes.status, 200)
+    assert.equal(hRes.data.ok, true)
+    assert.equal(hRes.data.mode, 'live')
+    assert.equal(typeof hRes.data.uptime_s, 'number')
+
+    const o = rt.ledger.createOrder({ client_order_id: 'wh-1', item_id: 'demo-ebook' })
+    const c = rt.ledger.createCheckout({ order_id: o.order.order_id })
+    const event = {
+      event_id: 'evt-wh-1',
+      checkout_id: c.checkout.checkout_id,
+      amount: '199.00',
+      currency: 'CNY',
+      status: 'paid',
+      occurred_at: new Date().toISOString(),
+    }
+
+    const wRes = mkRes()
+    const wReq = new EventEmitter()
+    wReq.method = 'POST'
+    wReq.url = '/webhook/payments'
+    wReq.headers = { 'content-type': 'application/json' }
+    const p = captured['/webhook'].handler(wReq, wRes)
+    wReq.emit('data', Buffer.from(JSON.stringify(event)))
+    wReq.emit('end', Buffer.from(''))
+    await p
+
+    assert.equal(wRes.status, 200)
+    assert.equal(wRes.data.ok, true)
+    assert.equal(rt.ledger.getOrder({ order_id: o.order.order_id }).order.status, 'paid')
   } finally {
     cleanup()
   }

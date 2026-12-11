@@ -214,3 +214,123 @@ test('物流：登记与确认收货', () => {
   assert.ok(L.confirmReceipt({ order_id: o.order_id }).ok)
   assert.equal(L.collections.orders[0].status, 'completed')
 })
+
+test('UTP 两级标识：草案无 transaction_id，complete 后生成', () => {
+  const L = make()
+  const draft = L.createOrder({ client_order_id: 'ctx-1', item_id: 'demo-ebook', defer_complete: true })
+  assert.equal(draft.ok, true)
+  assert.equal(draft.order.status, 'draft')
+  assert.match(draft.order.trade_context_id, /^utp-ctx-[0-9a-f-]{36}$/)
+  assert.equal(draft.order.transaction_id, null)
+
+  const blocked = L.createCheckout({ order_id: draft.order.order_id })
+  assert.equal(blocked.ok, false)
+  assert.equal(blocked.code, 'PURCHASE.COMPLETE.REQUIRED')
+
+  const done = L.completeOrder({ order_id: draft.order.order_id })
+  assert.equal(done.ok, true)
+  assert.match(done.order.transaction_id, /^utp-txn-[0-9a-f-]{36}$/)
+  assert.equal(done.order.status, 'created')
+
+  const again = L.completeOrder({ order_id: draft.order.order_id })
+  assert.equal(again.duplicate, true)
+  assert.equal(again.order.transaction_id, done.order.transaction_id)
+})
+
+test('StateView：状态单调递增，valid_next_actions 跟随状态', () => {
+  const L = make()
+  const o = L.createOrder({ client_order_id: 'sv-1', item_id: 'demo-ebook' })
+  assert.equal(o.order.state_view.state, 'PURCHASING')
+  assert.equal(o.order.state_view.state_version, 1)
+  assert.equal(o.order.state_view.transaction_id, o.order.transaction_id)
+  assert.match(o.order.state_view.trade_context_id, /^utp-ctx-/)
+
+  const got = L.getOrder({ order_id: o.order.order_id })
+  assert.deepEqual(got.valid_next_actions, ['utp.pay.initiate', 'utp.purchase.cancel'])
+
+  const c = L.createCheckout({ order_id: o.order.order_id })
+  const ev = paidEvent(c.checkout.checkout_id)
+  L.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, secret) } })
+  const paid = L.getOrder({ order_id: o.order.order_id })
+  assert.equal(paid.order.state_view.state, 'PAYING')
+  assert.equal(paid.order.state_view.state_version, 2)
+})
+
+test('报价链：询盘 → 还价 → 锁定条款', () => {
+  const L = make()
+  const q = L.requestQuote({ client_quote_id: 'q-1', item_id: 'demo-ebook', quantity: 1, target_price: '80.00' })
+  assert.equal(q.ok, true)
+  assert.equal(q.quote.status, 'inquiry')
+  assert.match(q.quote.trade_context_id, /^utp-ctx-/)
+
+  const dup = L.requestQuote({ client_quote_id: 'q-1', item_id: 'demo-ebook', quantity: 1 })
+  assert.equal(dup.duplicate, true)
+
+  const c = L.counterOfferQuote({ quote_id: q.quote.quote_id, price: '90.00', side: 'seller' })
+  assert.equal(c.rounds, 1)
+
+  const b = L.bindQuote({ quote_id: q.quote.quote_id })
+  assert.equal(b.binding_terms.unit_price, '90.00')
+  assert.equal(b.quote.status, 'bound')
+
+  const again = L.bindQuote({ quote_id: q.quote.quote_id })
+  assert.equal(again.duplicate, true)
+})
+
+test('拒收：登记后仍在 FULFILLING 并可转争议', () => {
+  const L = make()
+  const o = L.createOrder({ client_order_id: 'rj-1', item_id: 'demo-ebook' })
+  const c = L.createCheckout({ order_id: o.order.order_id })
+  const ev = paidEvent(c.checkout.checkout_id)
+  L.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, secret) } })
+  L.deliverDigitalGood({ order_id: o.order.order_id })
+
+  const r = L.rejectReceipt({ order_id: o.order.order_id, reason: '文件损坏' })
+  assert.equal(r.ok, true)
+  assert.equal(r.status, 'rejected')
+  assert.deepEqual(r.valid_next_actions, ['utp.resolve.raise'])
+  assert.equal(L.getOrder({ order_id: o.order.order_id }).order.state_view.state, 'FULFILLING')
+})
+
+test('幂等冲突：同键不同内容返回 TRANSPORT.IDEMPOTENCY_CONFLICT', () => {
+  const L = make()
+  L.createOrder({ client_order_id: 'dup-1', item_id: 'demo-ebook', quantity: 1 })
+  const r = L.createOrder({ client_order_id: 'dup-1', item_id: 'demo-ebook', quantity: 2 })
+  assert.equal(r.ok, false)
+  assert.equal(r.code, 'TRANSPORT.IDEMPOTENCY_CONFLICT')
+})
+
+test('争议链：发起 → DISPUTED 记 previous_state，调解后恢复', () => {
+  const L = make()
+  const o = L.createOrder({ client_order_id: 'dsp-1', item_id: 'demo-ebook' })
+  const c = L.createCheckout({ order_id: o.order.order_id })
+  const ev = paidEvent(c.checkout.checkout_id)
+  L.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, secret) } })
+
+  const d = L.raiseDispute({ order_id: o.order.order_id, reason: '未收到货', claim_amount: '199.00' })
+  assert.equal(d.ok, true)
+  assert.equal(d.dispute.previous_state, 'PAYING')
+
+  const after = L.getOrder({ order_id: o.order.order_id })
+  assert.equal(after.order.state_view.state, 'DISPUTED')
+  assert.equal(after.order.state_view.previous_state, 'PAYING')
+
+  const m = L.mediateDispute({ dispute_id: d.dispute.dispute_id, resolution: '补发', compensation_amount: '10.00' })
+  assert.equal(m.ok, true)
+  assert.equal(m.dispute.compensation_amount, '10.00')
+  assert.equal(L.getOrder({ order_id: o.order.order_id }).order.state_view.state, 'PAYING')
+})
+
+test('争议链：仲裁买家胜诉 → 订单退款收敛为 CANCELLED', () => {
+  const L = make()
+  const o = L.createOrder({ client_order_id: 'dsp-2', item_id: 'demo-ebook' })
+  const c = L.createCheckout({ order_id: o.order.order_id })
+  const ev = paidEvent(c.checkout.checkout_id)
+  L.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, secret) } })
+  const d = L.raiseDispute({ order_id: o.order.order_id, reason: '质量问题' })
+  const a = L.arbitrateDispute({ dispute_id: d.dispute.dispute_id, ruling: 'buyer' })
+  assert.equal(a.ok, true)
+  const after = L.getOrder({ order_id: o.order.order_id })
+  assert.equal(after.order.status, 'refunded')
+  assert.equal(after.order.state_view.state, 'CANCELLED')
+})

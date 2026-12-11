@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_by": "dsh-agent-merchant",
+  "generated_by": "dsh-agent-business",
   "merchant": {
     "id": "dryrun-demo",
     "name": "联调演示店",

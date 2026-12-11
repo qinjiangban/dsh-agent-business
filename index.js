@@ -1,5 +1,5 @@
 /**
- * dsh-agent-merchant —— 智能体商家云插件（组合包主机端入口）。
+ * dsh-agent-business —— DSH智能体商务插件（组合包主机端入口）。
  *
  * 用户安装本组合包后，其 Agent 自动获得：
  * - 商家账本：商品/报价/订单/收银台/支付核验/数字交付/退款/工单；
@@ -15,7 +15,7 @@ import { buildToolDefs } from './lib/tools.js'
 import { registerBackendApi } from './lib/backend.js'
 import { maybeAutoList } from './lib/market.js'
 
-export const name = 'dsh-agent-merchant'
+export const name = 'dsh-agent-business'
 export const inject = ['tools']
 
 export function apply(ctx, config = {}) {

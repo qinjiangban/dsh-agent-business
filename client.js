@@ -1,10 +1,10 @@
 ;(() => {
-  // dsh-agent-merchant 商家后台（客户端侧）
+  // dsh-agent-business 商家后台（客户端侧）
   // 接入方式与 dsh-pet 相同：window.__ModuleLoader__ 工厂 + 右侧栏 tab 插槽。
-  // 数据来自宿主侧同源 HTTP API：/dsh-agent-merchant-api/*（见 lib/backend.js）。
+  // 数据来自宿主侧同源 HTTP API：/dsh-agent-business-api/*（见 lib/backend.js）。
 
-  const API_PATH = "/dsh-agent-merchant-api"
-  const TAB_ID = "dsh-agent-merchant-admin"
+  const API_PATH = "/dsh-agent-business-api"
+  const TAB_ID = "dsh-agent-business-admin"
   const TAB_KIND = "merchant-admin"
 
   function mountPrefixOf(baseURI) {
@@ -413,8 +413,8 @@
           bootstrap
             ? h("div", { className: "mam-bootstrap" },
                 h("div", { className: "mam-bootstrap-title" }, "还没有商家档案"),
-                h("div", { className: "mam-bootstrap-desc" }, "一键写入示例商家档案（联调演示店 · dry_run 支付轨道）。写入后重启应用，Agent 即以营业模式启动。"),
-                h("div", null, h("button", { className: "mam-btn mam-btn-primary", disabled: busy, onClick: () => act("/bootstrap") }, "一键开店（示例档案）")))
+                h("div", { className: "mam-bootstrap-desc" }, "请提供商家自己的 merchant.json（可用 agentbus.top 造店），放到 DSH_MERCHANT_FILE 指向的位置，然后点「重读档案」。面板不再写入示例数据。"),
+                h("div", null, h("button", { className: "mam-btn mam-btn-primary", disabled: busy, onClick: () => act("/refresh") }, "重读档案")))
             : null,
           stats
             ? h("div", { className: "mam-stats" }, statDefs.map((s) => h(Stat, { key: s.k, label: s.label, value: stats[s.k] })))
@@ -441,7 +441,7 @@
       }
 
       // ---------- 客户端插件装配 ----------
-      const name = "dsh-agent-merchant"
+      const name = "dsh-agent-business"
       // 必须等右侧栏的 tab 注册表与插槽服务都就绪；否则 apply 可能早于
       // sidebar-right 插件激活，`sidebarRightTabs` 取不到，面板会静默不注册。
       const inject = ["slots", "sidebarRightTabs"]
@@ -451,7 +451,7 @@
       function apply(ctx) {
         const tabs = ctx.get("sidebarRightTabs")
         if (!tabs || typeof tabs.register !== "function") {
-          console.warn("[dsh-agent-merchant] sidebarRightTabs 服务不可用，商家后台面板未注册")
+          console.warn("[dsh-agent-business] sidebarRightTabs 服务不可用，商家后台面板未注册")
           return
         }
         ctx.effect(() => {
@@ -480,7 +480,7 @@
               /* 忽略卸载异常 */
             }
           }
-        }, "dsh-agent-merchant: admin panel")
+        }, "dsh-agent-business: admin panel")
       }
 
       module.exports = { apply, inject, name }
@@ -488,5 +488,5 @@
     }
   }
 
-  window.__ModuleLoader__.load({ id: "dsh-agent-merchant", factory: makeFactory() })
+  window.__ModuleLoader__.load({ id: "dsh-agent-business", factory: makeFactory() })
 })()

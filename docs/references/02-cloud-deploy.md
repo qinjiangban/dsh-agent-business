@@ -10,7 +10,7 @@
 | 端点 | 文件/来源 | 谁访问 | 要求 |
 |---|---|---|---|
 | `/.well-known/agent-card.json` | dist/agent-card.json | 外部 Agent、平台 | HTTPS、CORS 允许公开读、内容与 tools.json 一致 |
-| `/.well-known/utp-manifest.json` | dist/utp-manifest.json | 外部 Agent | HTTPS、`primitives` 与工具清单逐项一致 |
+| `/.well-known/utp` | dist/utp-profile.json | 外部 Agent | HTTPS、`primitives` 与工具清单逐项一致 |
 | `/webhook/payments` | 服务端 | 支付服务商 | 验签 + 防重放 + 三比对 |
 | `/webhook/fulfillment` | 服务端 | 履约系统 | 共享密钥 + 幂等 |
 | `/healthz` | 服务端 | 监控 | 200 即存活；含版本与 merchant 哈希更佳 |
@@ -34,6 +34,43 @@ DSH_SERVICE_ENDPOINT         # 服务端 API 基址（与 merchant.json 的引�
 ```
 
 密钥轮换流程：换密钥 → 改平台密钥管理 → 重启服务 → 验一次回调 → 再删旧密钥。**不要**先删旧密钥。
+
+## 2.1 鉴权与权限边界（公网必读）
+
+四层权限，实现在 `lib/auth.js`，限流在 `lib/ratelimit.js`：
+
+| 面 | 路径 | 要求 | 限流 |
+|---|---|---|---|
+| 发现面 | `/.well-known/*`、`/healthz` | 公开 | 240/min/IP |
+| 读面 | `GET /storefront`、`/cards/catalog.json`、`/cards/<id>.html` | 公开 | 120/min/IP |
+| 写面 | `POST /cards/<id>/order` | `Authorization: Bearer <DSH_MERCHANT_API_KEY>` | 20/min/IP |
+| 管理面 | `/overview` `/orders` `/checkouts` `/events` `/refunds` `/tickets` `/deliveries` `/refresh` | 本机免 token；公网需 `DSH_ADMIN_TOKEN` | 60/min/IP |
+
+两个环境变量（平台密钥管理里配，不进 merchant.json）：
+
+```
+DSH_MERCHANT_API_KEY   # 买家/外部 Agent 下单用（写入面）
+DSH_ADMIN_TOKEN        # 商家面板用（管理面）
+```
+
+**fail-closed**：没配 `DSH_MERCHANT_API_KEY` 时，写接口返回 `503 WRITE_AUTH_NOT_CONFIGURED`，绝不会"默认放行"。商品卡与店铺页仍然可读——发现和浏览不受影响，只是下不了单。
+
+**为什么写面要 key**：公网可达后，`POST /cards/<id>/order` 任何人都能调；不设 key 等于开放刷单。key 由商家发给可信渠道（自己的店头页、合作的 Agent 平台），或直接放在店头页的服务端。
+
+**为什么管理面只给本机/token**：`/orders`、`/events`、`/refunds` 是账本视图，公网裸奔等于公开经营数据。
+
+merchant.json 里声明引用（可选，优先级低于平台环境变量）：
+
+```jsonc
+"dsh": {
+  "auth": {
+    "api_key_ref": "env://DSH_MERCHANT_API_KEY",
+    "admin_token_ref": "env://DSH_ADMIN_TOKEN"
+  }
+}
+```
+
+校验器会检查：这两个字段必须是 `env://`，写明文直接报错；公网地址（`https://`）未配 `api_key_ref` 会给 warning。
 
 ## 3. 支付回调处理（云上最容易错的一段）
 
