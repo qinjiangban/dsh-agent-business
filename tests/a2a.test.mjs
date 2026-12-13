@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizeMerchant } from '../lib/schema.js'
-import { buildAgentCard, buildUtpProfile, buildUtpRuntime, buildEndpointInventory, buildBridgeHint, UTP_TOOL_MAP, UTP_ACTION_MAP } from '../lib/a2a.js'
+import { buildAgentCard, buildUtpProfile, buildUtpRuntime, buildEndpointInventory, buildBridgeHint, UTP_TOOL_MAP, UTP_ACTION_MAP, DIRECTORY_EXTENSION_URI } from '../lib/a2a.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const merchant = normalizeMerchant(JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')))
@@ -17,6 +17,37 @@ test('Agent Card：结构完整、技能来自目录', () => {
   assert.equal(card.skills.length, 2)
   assert.equal(card.skills[0].id, 'demo-ebook')
   assert.equal(card.legal.ai_disclosure, true)
+})
+
+test('Agent Card 扩展段：目录索引声明（dsh-agent-directory/0.3）', () => {
+  const withClaims = normalizeMerchant({
+    ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')),
+    dsh: {
+      identity: { code: 'GB-Z185-TEST-001', issuer: '测试注册服务方' },
+      attestations: [
+        { type: 'utp_signed_profile', reference: 'https://example.invalid/proof.jws' },
+        { type: 'apass', reference: 'apass://agent/123' },
+      ],
+      delivery: { receipt_endpoint: 'https://api.example.invalid/delivery/receipt?order={order_id}' },
+    },
+  })
+  const card = buildAgentCard(withClaims)
+  assert.ok(Array.isArray(card.extensions))
+  const ext = card.extensions.find((e) => e.uri === DIRECTORY_EXTENSION_URI)
+  assert.ok(ext)
+  assert.equal(ext.version, '0.3')
+  assert.equal(ext.dsh_identity_code, 'GB-Z185-TEST-001')
+  assert.equal(ext.dsh_attestations.length, 2)
+  assert.equal(ext.dsh_delivery_receipt_endpoint, 'https://api.example.invalid/delivery/receipt?order={order_id}')
+  // snapshot_streak 是目录侧事实，商家侧必须留空，防止自报可信度
+  assert.equal(ext.dsh_snapshot_streak, null)
+
+  // 无声明时不伪造数据
+  const plain = buildAgentCard(merchant)
+  const plainExt = plain.extensions.find((e) => e.uri === DIRECTORY_EXTENSION_URI)
+  assert.equal(plainExt.dsh_identity_code, null)
+  assert.equal(plainExt.dsh_attestations.length, 0)
+  assert.equal(plainExt.dsh_delivery_receipt_endpoint, null)
 })
 
 test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {

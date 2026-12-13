@@ -46,7 +46,8 @@
     "validate": "node scripts/validate-merchant.mjs",
     "compile": "node scripts/compile-runtime.mjs",
     "install:skill": "node extensions/install-skill.mjs",
-    "mcp": "node extensions/mcp/server.mjs"
+    "mcp": "node extensions/mcp/server.mjs",
+    "verify": "node scripts/verify-merchant.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": ">=0.1.0",

@@ -6,6 +6,24 @@
 >
 > 这是一个 dsh（DeepSeek Harness）**组合包（bundle）**：本插件负责**开店营业**（运行时），造店内核在 [`extensions/builder`](extensions/builder)，同一仓库维护、同一份 `merchant.json` 契约。
 
+## 这是 DSH 的一种实现，不是唯一实现
+
+商家要进入开放发现网络，**不必须用本插件**。`specs/merchant-endpoint-contract.md` 定义了一份
+Runtime 无关的商家接入契约：任何技术栈（DSH、自研 Node.js、Python Agent、其他支持开放协议的运行环境），
+只要满足必需端点，就是合格商家，可被目录收录、被买家 Agent 交易。
+
+自查 / 入驻审核用同一个工具：
+
+```sh
+node scripts/verify-merchant.mjs https://shop.example.com
+```
+
+输出 `PASS` / `PARTIAL` / `FAIL`，退出码 0/0/1，便于接 CI 与入驻流程。
+
+**本插件不依赖任何中心化市场。** 不配置 `market.url` 时，插件照样生成 Agent Card、UTP Profile、
+商品目录与下单端点，任何 A2A 客户端都可直连交易；`agentbus.top` 只是一个可选的额外曝光渠道，
+配置后启动即自动上架（`market.auto_list`，失败仅告警、不阻塞营业），停用则删 `market-state.json` 即脱离。
+
 ## 安装
 
 ```sh
