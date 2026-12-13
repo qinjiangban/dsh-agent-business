@@ -102,7 +102,7 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 ## 智能体市场（可选上架，对话即可完成）
 
-店头部署到公网后，可上架到**智能体市场**（dsh-agent-business-website 开放目录），让买家在豆包等 AI 工作台里说「买双品牌鞋」就能发现你的店、在对话里直接出购物卡下单。上架下架**全部在 dsh 对话里完成**，无需上网站手动注册：
+店头部署到公网后，可上架到**智能体市场**（agentbus.top 开放目录），让买家在豆包等 AI 工作台里说「买双品牌鞋」就能发现你的店、在对话里直接出购物卡下单。上架下架**全部在 dsh 对话里完成**，无需上网站手动注册：
 
 - **对话指令**：直接对 Agent 说「把店铺上架到市场」→ 调用 `merchant_market_list`；「下架」→ `merchant_market_unlist`；改商品后想立即生效 → `merchant_market_sync`；「查一下市场状态」→ `merchant_market_status`；
 - **自动上架（可选）**：merchant.json 里配置：
