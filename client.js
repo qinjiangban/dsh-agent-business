@@ -75,125 +75,143 @@
       }
 
       // ---------- 样式 ----------
+      // 主题令牌全部使用宿主 --dsw-alias-*（亮/暗自动切换），
+      // 面板自身管理滚动：头部固定，内容区独立上下滑。
       const CSS = `
-.mam-panel{display:flex;flex-direction:column;gap:12px;padding:14px;font-size:13px;line-height:1.55;color:var(--color-text-1,#1f2329);min-height:100%;box-sizing:border-box}
+.mam-panel{display:flex;flex-direction:column;height:100%;min-height:0;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-primary,#1f2329);box-sizing:border-box}
 .mam-panel *{box-sizing:border-box}
-.mam-loading{padding:32px;text-align:center;color:var(--color-text-3,#8a919f)}
-.mam-muted{color:var(--color-text-3,#8a919f)}
+.mam-panel-head{flex:none;display:flex;flex-direction:column;gap:10px;padding:16px 16px 0;width:100%;max-width:1040px;margin:0 auto}
+.mam-panel-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:12px 16px 20px;width:100%;max-width:1040px;margin:0 auto;container-type:inline-size}
+.mam-loading{padding:32px;text-align:center;color:var(--dsw-alias-label-tertiary,#8a919f)}
+.mam-muted{color:var(--dsw-alias-label-tertiary,#8a919f)}
 .mam-small{font-size:11.5px}
 
 .mam-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .mam-title{font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
-.mam-sub{font-size:12px;color:var(--color-text-3,#8a919f);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mam-sub{font-size:12px;color:var(--dsw-alias-label-tertiary,#8a919f);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mam-header-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 
-.mam-btn{padding:5px 11px;border-radius:7px;border:1px solid var(--color-border-2,#d9dce1);background:transparent;cursor:pointer;font-size:12.5px;color:inherit;white-space:nowrap;font-family:inherit;transition:all .12s}
-.mam-btn:hover{border-color:var(--color-primary,#3370ff);color:var(--color-primary,#3370ff)}
+.mam-btn{padding:5px 11px;border-radius:7px;border:1px solid var(--dsw-alias-border-l3,#d9dce1);background:transparent;cursor:pointer;font-size:12.5px;color:var(--dsw-alias-label-primary,#1f2329);white-space:nowrap;font-family:inherit;transition:background .12s,border-color .12s,color .12s}
+.mam-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));border-color:var(--dsw-alias-state-business-primary,#3370ff);color:var(--dsw-alias-state-business-primary,#3370ff)}
 .mam-btn:disabled{opacity:.45;cursor:default}
-.mam-btn-primary{background:var(--color-primary,#3370ff);border-color:var(--color-primary,#3370ff);color:#fff}
-.mam-btn-primary:hover{opacity:.9;color:#fff}
-.mam-btn-danger{color:#cf1322;border-color:#ffccc7}
-.mam-btn-danger:hover{background:#fff1f0;border-color:#cf1322;color:#cf1322}
+.mam-btn-primary{background:var(--dsw-alias-button-primary-fill,#1f2329);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,#fff);font-weight:500}
+.mam-btn-primary:hover{background:var(--dsw-alias-button-primary-hover,#3a3f4a);border-color:transparent;color:var(--dsw-alias-label-primary-foreground,#fff)}
+.mam-btn-danger{color:var(--dsw-alias-state-error-primary,#cf1322);border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#cf1322) 35%, transparent)}
+.mam-btn-danger:hover{background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#cf1322) 8%, transparent);border-color:var(--dsw-alias-state-error-primary,#cf1322);color:var(--dsw-alias-state-error-primary,#cf1322)}
 .mam-btn-sm{padding:3px 8px;font-size:11.5px;border-radius:6px}
-.mam-link{border:none;background:none;color:var(--color-primary,#3370ff);cursor:pointer;font-size:12.5px;padding:0;font-family:inherit}
+.mam-link{border:none;background:none;color:var(--dsw-alias-state-business-primary,#3370ff);cursor:pointer;font-size:12.5px;padding:0;font-family:inherit}
 
-.mam-msg{background:#e8f7ee;border:1px solid #b7e4c7;color:#1a7f37;padding:8px 11px;border-radius:8px}
-.mam-error{background:#fff1f0;border:1px solid #ffccc7;color:#cf1322;padding:8px 11px;border-radius:8px}
-.mam-warn{background:#fff7e6;border:1px solid #ffe0a3;color:#ad6800;padding:9px 11px;border-radius:8px;display:flex;gap:8px;align-items:flex-start}
+.mam-msg{background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#1a7f37) 12%, transparent);border:1px solid color-mix(in srgb, var(--dsw-alias-state-success-primary,#1a7f37) 30%, transparent);color:var(--dsw-alias-state-success-primary,#1a7f37);padding:8px 11px;border-radius:8px}
+.mam-error{background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#cf1322) 10%, transparent);border:1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary,#cf1322) 30%, transparent);color:var(--dsw-alias-state-error-primary,#cf1322);padding:8px 11px;border-radius:8px}
+.mam-warn{background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 12%, transparent);border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 32%, transparent);color:var(--dsw-alias-state-warn-label,#ad6800);padding:9px 11px;border-radius:8px;display:flex;gap:8px;align-items:flex-start}
 
-.mam-hero{border:1px solid var(--color-border-1,#e5e6eb);border-radius:12px;padding:14px;background:linear-gradient(180deg,#fbfcfe,#fff)}
+.mam-hero{border:1px solid var(--dsw-alias-border-l2,#e5e6eb);border-radius:12px;padding:14px;background:var(--dsw-alias-bg-layer-1,#fff)}
 .mam-hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .mam-hero-main{display:flex;gap:22px;flex-wrap:wrap}
-.mam-metric-label{font-size:11.5px;color:var(--color-text-3,#8a919f);margin-bottom:2px}
+.mam-metric-label{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f);margin-bottom:2px}
 .mam-metric-value{font-size:24px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
 .mam-metric-value.mam-sm{font-size:18px}
-.mam-metric-unit{font-size:12px;color:var(--color-text-3,#8a919f);font-weight:400;margin-left:3px}
+.mam-metric-unit{font-size:12px;color:var(--dsw-alias-label-tertiary,#8a919f);font-weight:400;margin-left:3px}
 
 .mam-spark{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:12px}
 .mam-spark-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
-.mam-spark-bar{width:100%;max-width:26px;border-radius:3px 3px 0 0;background:#dfe3e8;min-height:2px;transition:background .12s}
-.mam-spark-bar-on{background:var(--color-primary,#3370ff)}
-.mam-spark-day{font-size:9.5px;color:var(--color-text-3,#8a919f);line-height:1}
+.mam-spark-bar{width:100%;max-width:26px;border-radius:3px 3px 0 0;background:color-mix(in srgb, var(--dsw-alias-label-primary,#000) 12%, transparent);min-height:2px;transition:background .12s}
+.mam-spark-bar-on{background:var(--dsw-alias-state-business-primary,#3370ff)}
+.mam-spark-day{font-size:9.5px;color:var(--dsw-alias-label-tertiary,#8a919f);line-height:1}
 
 .mam-todos{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
-.mam-todo{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit;background:var(--color-bg-1,#fff);transition:all .12s}
-.mam-todo:hover{border-color:var(--color-primary,#3370ff);box-shadow:0 2px 8px rgba(51,112,255,.08)}
-.mam-todo-hot{background:#fffaf2;border-color:#ffe0a3}
+.mam-todo{border:1px solid var(--dsw-alias-border-l1,#e5e6eb);border-radius:10px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1,#fff);transition:border-color .12s}
+.mam-todo:hover{border-color:var(--dsw-alias-state-business-primary,#3370ff)}
+.mam-todo-hot{background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 10%, transparent);border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 32%, transparent)}
 .mam-todo-zero{opacity:.5}
 .mam-todo-n{font-size:20px;font-weight:650;line-height:1.15;letter-spacing:-.01em}
-.mam-todo-hot .mam-todo-n{color:#ad6800}
-.mam-todo-label{font-size:11.5px;color:var(--color-text-3,#8a919f);margin-top:2px}
+.mam-todo-hot .mam-todo-n{color:var(--dsw-alias-state-warn-label,#ad6800)}
+.mam-todo-label{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f);margin-top:2px}
 
 .mam-health{display:flex;flex-direction:column;gap:1px}
-.mam-health-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #f0f1f3;font-size:12.5px}
+.mam-health-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.04));font-size:12.5px}
 .mam-health-row:last-child{border-bottom:none}
-.mam-health-name{flex:none;width:70px;color:var(--color-text-3,#8a919f)}
+.mam-health-name{flex:none;width:70px;color:var(--dsw-alias-label-tertiary,#8a919f)}
 .mam-health-val{flex:1;min-width:0}
 .mam-health-act{flex:none}
 
 .mam-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
-.mam-dot-ok{background:#1a7f37}
-.mam-dot-wait{background:#3370ff}
-.mam-dot-warn{background:#fa8c16}
-.mam-dot-bad{background:#cf1322}
-.mam-dot-mute{background:#c9cdd4}
+.mam-dot-ok{background:var(--dsw-alias-state-success-primary,#1a7f37)}
+.mam-dot-wait{background:var(--dsw-alias-state-business-primary,#3370ff)}
+.mam-dot-warn{background:var(--dsw-alias-state-warn-primary,#fa8c16)}
+.mam-dot-bad{background:var(--dsw-alias-state-error-primary,#cf1322)}
+.mam-dot-mute{background:var(--dsw-alias-state-idle-primary,#c9cdd4)}
 
 .mam-cards{display:flex;flex-direction:column;gap:8px}
-.mam-card{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;padding:11px 12px;background:var(--color-bg-1,#fff);transition:border-color .12s}
-.mam-card:hover{border-color:#c9cdd4}
+.mam-card{border:1px solid var(--dsw-alias-border-l1,#e5e6eb);border-radius:10px;padding:11px 12px;background:var(--dsw-alias-bg-layer-1,#fff);transition:border-color .12s}
+.mam-card:hover{border-color:var(--dsw-alias-border-l4,#c9cdd4)}
 .mam-card-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .mam-card-title{font-weight:600;font-size:13px;line-height:1.35;word-break:break-word}
 .mam-card-amount{font-size:14px;font-weight:650;white-space:nowrap;letter-spacing:-.01em}
-.mam-card-meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--color-text-3,#8a919f);flex-wrap:wrap}
+.mam-card-meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f);flex-wrap:wrap}
 .mam-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
 .mam-actions{display:inline-flex;gap:5px;flex-wrap:wrap}
 
 .mam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
 
 .mam-bar-wrap{margin-top:8px}
-.mam-bar{height:4px;border-radius:2px;background:#eef0f3;overflow:hidden}
+.mam-bar{height:4px;border-radius:2px;background:color-mix(in srgb, var(--dsw-alias-label-primary,#000) 10%, transparent);overflow:hidden}
 .mam-bar-fill{height:100%;border-radius:2px;transition:width .2s}
-.mam-bar-ok{background:#1a7f37}
-.mam-bar-warn{background:#fa8c16}
-.mam-bar-bad{background:#cf1322}
-.mam-bar-label{font-size:11px;color:var(--color-text-3,#8a919f);margin-top:4px}
+.mam-bar-ok{background:var(--dsw-alias-state-success-primary,#1a7f37)}
+.mam-bar-warn{background:var(--dsw-alias-state-warn-primary,#fa8c16)}
+.mam-bar-bad{background:var(--dsw-alias-state-error-primary,#cf1322)}
+.mam-bar-label{font-size:11px;color:var(--dsw-alias-label-tertiary,#8a919f);margin-top:4px}
 
-.mam-section{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;overflow:hidden}
-.mam-section-title{padding:9px 12px;font-weight:600;font-size:12.5px;background:var(--color-bg-2,#fafbfc);border-bottom:1px solid var(--color-border-1,#e5e6eb);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.mam-section-body{padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.mam-section{border:1px solid var(--dsw-alias-border-l2,#e5e6eb);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1,transparent)}
+.mam-section-title{padding:11px 14px;font-weight:600;font-size:13px;background:var(--dsw-alias-bg-module-platform,#fafbfc);border-bottom:1px solid var(--dsw-alias-border-l1,#e5e6eb);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mam-section-body{padding:12px 14px;display:flex;flex-direction:column;gap:9px}
 .mam-kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:2px 0}
-.mam-k{color:var(--color-text-3,#8a919f);flex:none}
+.mam-k{color:var(--dsw-alias-label-tertiary,#8a919f);flex:none}
 .mam-v{text-align:right;word-break:break-all}
-.mam-empty{padding:26px 14px;text-align:center;color:var(--color-text-3,#8a919f);line-height:1.9;font-size:12.5px}
-.mam-empty-title{font-size:13.5px;color:var(--color-text-2,#4e5969);font-weight:600;margin-bottom:4px}
+.mam-empty{padding:26px 14px;text-align:center;color:var(--dsw-alias-label-tertiary,#8a919f);line-height:1.9;font-size:12.5px}
+.mam-empty-title{font-size:13.5px;color:var(--dsw-alias-label-secondary,#4e5969);font-weight:600;margin-bottom:4px}
 
-.mam-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:1px;border-bottom:1px solid var(--color-border-1,#e5e6eb);padding-bottom:7px}
-.mam-tab{padding:5px 10px;border-radius:7px;border:none;background:transparent;cursor:pointer;font-size:12.5px;color:var(--color-text-2,#4e5969);font-family:inherit;transition:all .12s}
-.mam-tab:hover{background:var(--color-bg-2,#f2f3f5)}
-.mam-tab-active,.mam-tab-active:hover{background:var(--color-primary,#3370ff);color:#fff}
-.mam-tab-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#f5222d;margin-left:4px;vertical-align:2px}
-.mam-sep{width:1px;height:14px;background:var(--color-border-2,#e5e6eb);margin:0 5px}
+.mam-tabs{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:10px 10px 8px;width:100%;max-width:1040px;margin:0 auto}
+.mam-tab{padding:5px 10px;border-radius:7px;border:none;background:transparent;cursor:pointer;font-size:12.5px;color:var(--dsw-alias-label-secondary,#4e5969);font-family:inherit;transition:background .12s,color .12s}
+.mam-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06))}
+.mam-tab-active,.mam-tab-active:hover{background:var(--dsw-alias-bg-layer-3,#f2f3f5);color:var(--dsw-alias-label-primary,#1f2329);font-weight:600;box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.12))}
+.mam-tab-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--dsw-alias-state-error-primary,#f5222d);margin-left:4px;vertical-align:2px}
+.mam-sep{width:1px;height:14px;background:var(--dsw-alias-border-l2,#e5e6eb);margin:0 7px}
 
 .mam-table{width:100%;border-collapse:collapse;font-size:11.5px}
-.mam-table th,.mam-table td{padding:6px 8px;border-bottom:1px solid #f0f1f3;text-align:left;vertical-align:top}
-.mam-table th{color:var(--color-text-3,#8a919f);font-weight:500;white-space:nowrap;background:var(--color-bg-2,#fafbfc)}
+.mam-table th,.mam-table td{padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.04));text-align:left;vertical-align:top}
+.mam-table th{color:var(--dsw-alias-label-tertiary,#8a919f);font-weight:500;white-space:nowrap;background:var(--dsw-alias-bg-module-platform,#fafbfc)}
 .mam-table tr:last-child td{border-bottom:none}
-.mam-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f2f3f5;padding:1px 5px;border-radius:4px;font-size:11px}
+.mam-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--dsw-alias-bg-module-platform,#f2f3f5);padding:1px 5px;border-radius:4px;font-size:11px}
 
 .mam-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .mam-form-full{grid-column:1 / -1}
 .mam-field{display:flex;flex-direction:column;gap:4px}
-.mam-field-label{font-size:11.5px;color:var(--color-text-3,#8a919f)}
-.mam-input,.mam-select{padding:6px 9px;border:1px solid var(--color-border-2,#d9dce1);border-radius:7px;font-size:12.5px;background:var(--color-bg-1,#fff);color:inherit;font-family:inherit;width:100%}
-.mam-input:focus,.mam-select:focus{outline:none;border-color:var(--color-primary,#3370ff)}
+.mam-field-label{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f)}
+.mam-input,.mam-select{padding:6px 9px;border:1px solid var(--dsw-alias-border-l3,#d9dce1);border-radius:7px;font-size:12.5px;background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;font-family:inherit;width:100%}
+.mam-input:focus,.mam-select:focus{outline:none;border-color:var(--dsw-alias-brand-primary,#3370ff)}
 .mam-form-actions{display:flex;gap:6px;justify-content:flex-end;grid-column:1 / -1;margin-top:2px}
-.mam-hint{font-size:11.5px;color:var(--color-text-3,#8a919f);line-height:1.7}
+.mam-hint{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f);line-height:1.7}
 
-.mam-bootstrap{border:1px dashed #a8c1ff;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:9px;background:#f7faff}
+.mam-bootstrap{border:1px dashed color-mix(in srgb, var(--dsw-alias-brand-primary,#3370ff) 45%, transparent);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:9px;background:color-mix(in srgb, var(--dsw-alias-brand-primary,#3370ff) 6%, transparent)}
 .mam-bootstrap-title{font-weight:600;font-size:14px}
-.mam-bootstrap-desc{color:var(--color-text-2,#4e5969);line-height:1.8;font-size:12.5px}
+.mam-bootstrap-desc{color:var(--dsw-alias-label-secondary,#4e5969);line-height:1.8;font-size:12.5px}
 .mam-tab-icon{width:16px;height:16px;display:block}
-.mam-scroll{max-height:56vh;overflow:auto}
+.mam-scroll{overflow:auto}
+.mam-env-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;font-size:10.5px;line-height:16px;background:color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 16%, transparent);color:var(--dsw-alias-state-warn-label,#ad6800);border:1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary,#fa8c16) 30%, transparent);white-space:nowrap}
+.mam-devbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--dsw-alias-border-l2,#e5e6eb);border-radius:10px;background:var(--dsw-alias-bg-module-platform,#f7f8fa);font-size:11.5px;color:var(--dsw-alias-label-secondary,#4e5969)}
+.mam-steps{display:flex;flex-direction:column}
+.mam-step{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.04))}
+.mam-step:last-child{border-bottom:none}
+.mam-step-num{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:var(--dsw-alias-bg-module-platform,#f2f3f5);color:var(--dsw-alias-label-tertiary,#8a919f)}
+.mam-step-done .mam-step-num{background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#1a7f37) 14%, transparent);color:var(--dsw-alias-state-success-primary,#1a7f37)}
+.mam-step-title{font-weight:600;font-size:12.5px}
+.mam-step-detail{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a919f);margin-top:2px}
+.mam-ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.7}
+.mam-actions-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.mam-setup{display:flex;flex-direction:column;gap:12px}
+.mam-setup-top{display:flex;flex-direction:column;gap:12px}
+@container (min-width:820px){.mam-setup-top{display:grid;grid-template-columns:minmax(300px,0.85fr) minmax(420px,1.35fr);gap:12px;align-items:start}}
 @media(max-width:420px){.mam-form{grid-template-columns:1fr}.mam-hero-main{gap:16px}}
 `
 
@@ -276,13 +294,13 @@
 
       // ---------- 视图 ----------
       const TAB_GROUPS = [
-        { label: "经营", tabs: ["overview", "catalog", "orders"] },
+        { label: "经营", tabs: ["setup", "overview", "catalog", "orders"] },
         { label: "资金", tabs: ["payments", "refunds"] },
         { label: "履约", tabs: ["deliveries", "tickets"] },
         { label: "系统", tabs: ["audit", "settings"] },
       ]
       const TAB_LABEL = {
-        overview: "概览", catalog: "商品", orders: "订单", payments: "收款",
+        setup: "接入", overview: "概览", catalog: "商品", orders: "订单", payments: "收款",
         refunds: "退款", deliveries: "交付", tickets: "工单", audit: "流水", settings: "设置",
       }
 
@@ -327,7 +345,7 @@
                 h("div", null,
                   h("div", { style: { fontWeight: 600 } }, "现在收不到真钱"),
                   h("div", { style: { marginTop: 2 } }, "店铺跑在联调模式：下单、付款、交付都能走通，但资金是模拟的。接真实收款需要配置支付宝等支付通道。"),
-                  h("button", { className: "mam-link", type: "button", style: { marginTop: 6 }, onClick: () => go("settings") }, "去设置看怎么接 →")))
+                  h("button", { className: "mam-link", type: "button", style: { marginTop: 6 }, onClick: () => go("setup") }, "去接入支付宝 AI 付 →")))
             : null,
 
           warnings.length > 0 ? h("div", { className: "mam-error" }, "档案有问题：" + warnings.join("；")) : null,
@@ -340,12 +358,12 @@
                   h("span", { className: "mam-health-name" }, "收款"),
                   h("span", { className: "mam-health-val" },
                     rails.length === 0 ? "没有可用通道" : dryOnly ? "联调模式，收不到真钱" : rails.map((r) => t("rail", r.kind)).join(" · ")),
-                  h("button", { className: "mam-link mam-small mam-health-act", type: "button", onClick: () => go("settings") }, "查看")),
+                  h("button", { className: "mam-link mam-small mam-health-act", type: "button", onClick: () => go("setup") }, "去接入")),
                 h("div", { className: "mam-health-row" },
                   h(Dot, { tone: idn.service_endpoint ? "ok" : "warn" }),
                   h("span", { className: "mam-health-name" }, "公网地址"),
                   h("span", { className: "mam-health-val" }, idn.service_endpoint ? short(idn.service_endpoint, 30) : "未配置，买家访问不到"),
-                  h("button", { className: "mam-link mam-small mam-health-act", type: "button", onClick: () => go("settings") }, "查看")),
+                  h("button", { className: "mam-link mam-small mam-health-act", type: "button", onClick: () => go("setup") }, "查看")),
                 h("div", { className: "mam-health-row" },
                   h(Dot, { tone: (stats.low_stock || 0) > 0 ? "warn" : "ok" }),
                   h("span", { className: "mam-health-name" }, "库存"),
@@ -668,7 +686,7 @@
                         h("td", null, a.amount ? money(a.amount, a.currency) : "—")))))))
       }
 
-      function SettingsView({ data }) {
+      function SettingsView({ data, go }) {
         if (!data) return h("div", { className: "mam-loading" }, "加载中…")
         const s = data
         const rails = Array.isArray(s.rails) ? s.rails : []
@@ -686,7 +704,9 @@
                         r.live ? (r.callback_verified ? "可收款" : "待验证回调") : "模拟支付，收不到真钱"))),
               live.length === 0
                 ? h("div", { className: "mam-hint", style: { marginTop: 6 } },
-                    "接真实收款：在 merchant.json 的 payments.rails 里配置支付宝 AI 付（alipay_aipay），填 app_id、密钥引用和回调地址。密钥只放环境变量，不要写进档案。")
+                    "接真实收款：在「接入」页按向导配置支付宝 AI 付（alipay_aipay），填 app_id、密钥引用和回调地址。密钥只放环境变量，不要写进档案。",
+                    h("div", { style: { marginTop: 6 } },
+                      h("button", { className: "mam-btn mam-btn-sm mam-btn-primary", type: "button", onClick: () => go?.("setup") }, "去接入向导")))
                 : null)),
 
           h(Section, { title: "风控" },
@@ -711,6 +731,177 @@
                   h(Kv, { k: "已上架", v: s.market.url }),
                   h(Kv, { k: "店铺地址", v: s.market.storefront_url ?? "—" })))
             : h("div", { className: "mam-hint" }, "还没上架市场。配置公网地址后重新生成档案即可自动上架。"))
+      }
+
+      /** 接入向导：开店进度 + 支付宝 AI 付开通/配置/联调。 */
+      function SetupView({ data, onChanged, go }) {
+        const stripEnv = (v) => (typeof v === "string" && v.startsWith("env://") ? v.slice("env://".length) : (v ?? ""))
+        const empty = { app_id: "", private_key_ref: "", alipay_public_key_ref: "", notify_url: "", seller_id: "" }
+        const [form, setForm] = useState(empty)
+        const [dirty, setDirty] = useState(false)
+        const [busy, setBusy] = useState(false)
+        const [msg, setMsg] = useState(null)
+        const [err, setErr] = useState(null)
+
+        useEffect(() => {
+          if (!data || dirty) return
+          const a = data.alipay ?? {}
+          setForm({
+            app_id: a.app_id ?? "",
+            private_key_ref: stripEnv(a.private_key_ref),
+            alipay_public_key_ref: stripEnv(a.alipay_public_key_ref),
+            notify_url: a.notify_url ?? data.notify_url_suggestion ?? "",
+            seller_id: a.seller_id ?? "",
+          })
+        }, [data, dirty])
+
+        if (!data) return h("div", { className: "mam-loading" }, "加载中…")
+        const guide = data.alipay_guide ?? {}
+        const steps = Array.isArray(data.steps) ? data.steps : []
+        const rails = Array.isArray(data.rails) ? data.rails : []
+        const alipay = data.alipay ?? null
+        const env = data.env ?? {}
+        const checks = Array.isArray(alipay?.env_checks) ? alipay.env_checks : []
+        const live = rails.filter((r) => r.live)
+
+        const set = (k) => (ev) => {
+          setDirty(true)
+          setForm((f) => ({ ...f, [k]: ev.target.value }))
+        }
+        const save = async () => {
+          setBusy(true)
+          setErr(null)
+          setMsg(null)
+          try {
+            const r = await api("/setup/rail", {
+              method: "POST",
+              body: JSON.stringify({ rail_id: "alipay", kind: "alipay_aipay", ...form }),
+            })
+            setDirty(false)
+            setMsg(r?.connected
+              ? "已保存并启用支付宝 AI 付。还差最后一步：用一笔真实小额订单联调回调，验签通过后才会显示「可收款」。"
+              : "已保存，但配置还不完整：" + (r?.missing ?? []).join("、") + "。补齐后再保存一次。")
+            await onChanged?.()
+          } catch (e) {
+            setErr(e?.message ?? String(e))
+          } finally {
+            setBusy(false)
+          }
+        }
+        const copyNotify = async () => {
+          const url = form.notify_url || data.notify_url_suggestion
+          if (!url) return
+          try {
+            await navigator.clipboard.writeText(url)
+            setMsg("回调地址已复制，粘贴到支付宝开放平台的应用回调配置里。")
+          } catch {
+            setErr("复制失败，请手动选择回调地址。")
+          }
+        }
+
+        return h("div", { className: "mam-setup" },
+          env.isDev
+            ? h("div", { className: "mam-devbar" },
+                h("span", { className: "mam-env-chip" }, "开发环境"),
+                h("span", null, "演示数据只写 merchant.dev.json，不会进入商家生产档案。"))
+            : null,
+
+          h("div", { className: "mam-setup-top" },
+          h(Section, {
+            title: "开店进度",
+            right: h("span", { className: "mam-muted mam-small" }, `${steps.filter((x) => x.done).length}/${steps.length} 已完成`),
+          },
+            h("div", { className: "mam-section-body", style: { paddingTop: 2, paddingBottom: 2 } },
+              h("div", { className: "mam-bar", style: { margin: "2px 0 4px" } },
+                h("div", { className: "mam-bar-fill mam-bar-ok", style: { width: (steps.length > 0 ? Math.round((steps.filter((x) => x.done).length / steps.length) * 100) : 0) + "%" } })),
+              h("div", { className: "mam-steps" },
+                steps.map((s, i) =>
+                  h("div", { key: s.id, className: "mam-step" + (s.done ? " mam-step-done" : "") },
+                    h("span", { className: "mam-step-num" }, s.done ? "✓" : String(i + 1)),
+                    h("div", { style: { flex: 1, minWidth: 0 } },
+                      h("div", { className: "mam-step-title" }, s.title),
+                      h("div", { className: "mam-step-detail" }, s.detail)),
+                    s.id === "catalog"
+                      ? h("button", { className: "mam-link mam-small", type: "button", onClick: () => go("catalog") }, "去上架")
+                      : s.id === "profile" && !s.done
+                        ? h("button", { className: "mam-link mam-small", type: "button", onClick: () => go("overview") }, "怎么开店")
+                        : null))))),
+
+          h(Section, { title: "收款：支付宝 AI 付" },
+            h("div", { className: "mam-section-body" },
+              h("div", { className: "mam-hint" },
+                "现在" + (live.length > 0 ? "已有真实收款通道。" : "只有联调模拟支付（dry_run），能走通下单和交付，但收不到真钱。") +
+                "真实收款建议接入「" + (guide.product ?? "AI 网页应用收款") + "」。"),
+              h("div", { className: "mam-actions-row", style: { marginTop: 2 } },
+                h("button", { className: "mam-btn mam-btn-sm mam-btn-primary", type: "button", onClick: () => window.open(guide.console_url ?? "https://aipay.alipay.com/", "_blank", "noopener") }, "打开支付宝 AI 付"),
+                h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => window.open(guide.docs_url ?? "https://aipay.alipay.com/", "_blank", "noopener") }, "接入文档"),
+                guide.sales_code ? h("span", { className: "mam-muted mam-small" }, (guide.sales_code_label ?? "销售码") + " " + guide.sales_code) : null),
+
+              h("div", { className: "mam-muted mam-small", style: { marginTop: 10, fontWeight: 600 } }, "开通步骤"),
+              h("ol", { className: "mam-ol" },
+                (guide.steps ?? []).map((t, i) => h("li", { key: i }, t))),
+
+              h("div", { className: "mam-muted mam-small", style: { marginTop: 10, fontWeight: 600 } }, "材料清单"),
+              h("ul", { className: "mam-ol" },
+                (guide.requirements ?? []).map((t, i) => h("li", { key: i }, t))),
+
+              rails.length > 0
+                ? h("div", { style: { marginTop: 10, display: "flex", flexDirection: "column", gap: 5 } },
+                    rails.map((r) =>
+                      h("div", { key: r.rail_id ?? r.kind, style: { display: "flex", alignItems: "center", gap: 7 } },
+                        h(Dot, { tone: r.live ? (r.callback_verified ? "ok" : "warn") : "warn" }),
+                        h("span", { style: { flex: 1, fontSize: 12 } }, t("rail", r.kind)),
+                        h("span", { className: "mam-muted mam-small" },
+                          r.live ? (r.callback_verified ? "可收款" : "待回调联调") : "模拟支付，收不到真钱"))))
+                : null,
+
+              alipay
+                ? h("div", { style: { marginTop: 10 } },
+                    h(Kv, { k: "app_id", v: alipay.app_id ?? "—" }),
+                    h(Kv, { k: "回调地址", v: alipay.notify_url ?? "—" }),
+                    h(Kv, { k: "回调验签", v: alipay.callback_verified ? "已联调" : "未联调" }),
+                    (alipay.missing ?? []).length > 0
+                      ? h("div", { className: "mam-error", style: { marginTop: 6 } }, "还缺：" + alipay.missing.join("、"))
+                      : null,
+                    checks.length > 0
+                      ? h("div", { className: "mam-hint", style: { marginTop: 6 } },
+                          "环境变量：" + checks.map((c) => c.name + (c.present ? " ✓" : " ✗")).join(" · "),
+                          checks.some((c) => !c.present) ? "（未设置的变量在启动 dsh 前 export，重启后生效）" : "")
+                      : null)
+                : null,
+
+              h("div", { className: "mam-muted mam-small", style: { marginTop: 12, fontWeight: 600 } }, "填写并保存到 merchant.json"),
+              h("div", { className: "mam-form", style: { marginTop: 6 } },
+                h(Field, { label: "app_id" },
+                  h("input", { className: "mam-input", value: form.app_id, onChange: set("app_id"), placeholder: "支付宝应用 APPID", spellCheck: false })),
+                h(Field, { label: "卖家支付宝账号（选填）" },
+                  h("input", { className: "mam-input", value: form.seller_id, onChange: set("seller_id"), placeholder: "seller_id / PID", spellCheck: false })),
+                h(Field, { label: "应用私钥环境变量名" },
+                  h("input", { className: "mam-input", value: form.private_key_ref, onChange: set("private_key_ref"), placeholder: "ALIPAY_PRIVATE_KEY", spellCheck: false })),
+                h(Field, { label: "支付宝公钥环境变量名" },
+                  h("input", { className: "mam-input", value: form.alipay_public_key_ref, onChange: set("alipay_public_key_ref"), placeholder: "ALIPAY_PUBLIC_KEY", spellCheck: false })),
+                h(Field, { label: "异步通知地址 notify_url", full: true },
+                  h("input", { className: "mam-input", value: form.notify_url, onChange: set("notify_url"), placeholder: data.notify_url_suggestion ?? "https://你的店铺域名/webhook/payments", spellCheck: false })),
+                h("div", { className: "mam-form-actions" },
+                  h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: copyNotify, disabled: !(form.notify_url || data.notify_url_suggestion) }, "复制回调地址"),
+                  h("button", { className: "mam-btn mam-btn-sm mam-btn-primary", type: "button", onClick: save, disabled: busy }, busy ? "保存中…" : "保存配置")),
+                h("div", { className: "mam-hint mam-form-full" },
+                  "密钥只写环境变量名，不写具体密钥；保存后插件会重读档案，不需要重启。")),
+
+              msg ? h("div", { className: "mam-msg", style: { marginTop: 8 } }, msg) : null,
+              err ? h("div", { className: "mam-error", style: { marginTop: 8 } }, err) : null))),
+
+          h(Section, { title: "上线检查" },
+            h("div", { className: "mam-section-body" },
+              h(Kv, { k: "公网地址", v: data.public_base_url ?? "未配置（买家与支付宝回调都访问不到）" }),
+              h(Kv, { k: "服务端点", v: data.service_endpoint ?? "—" }),
+              h(Kv, { k: "建议回调地址", v: data.notify_url_suggestion ?? "配置公网地址后自动生成" }),
+              h("div", { className: "mam-hint", style: { marginTop: 4 } },
+                "公网地址配在 merchant.json 的 dsh.agent.public_base_url；上线前确认端口可公网访问，并设置 DSH_ADMIN_TOKEN 保护管理面。"))),
+
+          h("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } },
+            h("span", { className: "mam-muted mam-small" }, "档案：" + (data.config?.merchantFile ?? "—")),
+            h("span", { className: "mam-muted mam-small" }, "账本：" + (data.config?.dataDir ?? "—"))))
       }
 
       // ---------- 主面板 ----------
@@ -743,6 +934,7 @@
         const needList = (v) => {
           if (v === "payments") return ["checkouts", "events"]
           if (v === "overview") return []
+          if (v === "setup") return ["setup"]
           if (v === "audit") return ["audit"]
           if (v === "settings") return ["settings"]
           return [v]
@@ -787,7 +979,8 @@
 
         if (!data) {
           return h("div", { className: "mam-panel" },
-            h("div", { className: "mam-loading" }, error ? h("div", { className: "mam-error" }, "加载失败：" + error) : "加载中…"))
+            h("div", { className: "mam-panel-body" },
+              h("div", { className: "mam-loading" }, error ? h("div", { className: "mam-error" }, "加载失败：" + error) : "加载中…")))
         }
 
         const mode = data.mode ?? "bootstrap"
@@ -802,36 +995,39 @@
         }
 
         return h("div", { className: "mam-panel" },
-          h("div", { className: "mam-header" },
-            h("div", null,
-              h("div", { className: "mam-title" }, idn ? idn.name : "我的店"),
-              h("div", { className: "mam-sub" },
-                bootstrap
-                  ? h("span", null, "还没开店")
-                  : h("span", null,
-                      h(Dot, { tone: "ok" }),
-                      h("span", null, "营业中"),
-                      h("span", { className: "mam-muted" }, "·"),
-                      h("span", { className: "mam-muted" }, t("tier", idn?.tier))))),
-            h("div", { className: "mam-header-actions" },
-              h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => window.open(API_ROOT + "/storefront", "_blank", "noopener") }, "看店铺"),
-              h("button", { className: "mam-btn mam-btn-sm", type: "button", disabled: busy, onClick: () => act("/refresh") }, "重读档案"))),
+          h("div", { className: "mam-panel-head" },
+            h("div", { className: "mam-header" },
+              h("div", null,
+                h("div", { className: "mam-title" }, idn ? idn.name : "我的店"),
+                h("div", { className: "mam-sub" },
+                  bootstrap
+                    ? h("span", null, "还没开店")
+                    : h("span", null,
+                        h(Dot, { tone: "ok" }),
+                        h("span", null, "营业中"),
+                        h("span", { className: "mam-muted" }, "·"),
+                        h("span", { className: "mam-muted" }, t("tier", idn?.tier)),
+                        data.config?.env?.isDev ? h("span", { className: "mam-env-chip" }, "开发环境") : null))),
+              h("div", { className: "mam-header-actions" },
+                h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => go("setup") }, "接入向导"),
+                h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => window.open(API_ROOT + "/storefront", "_blank", "noopener") }, "看店铺"),
+                h("button", { className: "mam-btn mam-btn-sm", type: "button", disabled: busy, onClick: () => act("/refresh") }, "重读档案"))),
 
-          msg ? h("div", { className: "mam-msg" }, msg) : null,
-          error ? h("div", { className: "mam-error" }, "出错了：" + error) : null,
+            msg ? h("div", { className: "mam-msg" }, msg) : null,
+            error ? h("div", { className: "mam-error" }, "出错了：" + error) : null,
 
-          bootstrap
-            ? h("div", { className: "mam-bootstrap" },
-                h("div", { className: "mam-bootstrap-title" }, "还没有开店"),
-                h("div", { className: "mam-bootstrap-desc" },
-                  "最快的方式：在对话里跟 Agent 说「帮我开店」，告诉它店名和卖什么（名字、价格、库存），它会把档案建好。"),
-                h("div", { className: "mam-bootstrap-desc" },
-                  "如果你已经有 merchant.json，放到 ",
-                  h("span", { className: "mam-code" }, "DSH_MERCHANT_FILE"),
-                  " 指向的位置，然后点下面按钮。"),
-                h("div", null,
-                  h("button", { className: "mam-btn mam-btn-primary", type: "button", disabled: busy, onClick: () => act("/refresh") }, "读取档案")))
-            : null,
+            bootstrap
+              ? h("div", { className: "mam-bootstrap" },
+                  h("div", { className: "mam-bootstrap-title" }, "还没有开店"),
+                  h("div", { className: "mam-bootstrap-desc" },
+                    "最快的方式：在对话里跟 Agent 说「帮我开店」，告诉它店名和卖什么（名字、价格、库存），它会把档案建好。"),
+                  h("div", { className: "mam-bootstrap-desc" },
+                    "如果你已经有 merchant.json，放到 ",
+                    h("span", { className: "mam-code" }, "DSH_MERCHANT_FILE"),
+                    " 指向的位置，然后点下面按钮。"),
+                  h("div", null,
+                    h("button", { className: "mam-btn mam-btn-primary", type: "button", disabled: busy, onClick: () => act("/refresh") }, "读取档案")))
+              : null),
 
           h("div", { className: "mam-tabs" },
             TAB_GROUPS.map((g, gi) =>
@@ -842,30 +1038,33 @@
                     TAB_LABEL[id],
                     dots[id] ? h("span", { className: "mam-tab-dot" }) : null))))),
 
-          view === "overview"
-            ? h(OverviewView, { data, go })
-            : view === "catalog"
-              ? h(CatalogView, { rows: lists.catalog?.items, onChanged: reloadCurrent })
-              : view === "orders"
-                ? h(OrdersView, { rows: lists.orders?.items, onChanged: reloadCurrent })
-                : view === "payments"
-                  ? h(PaymentsView, { checkouts: lists.checkouts?.items, events: lists.events?.items })
-                  : view === "refunds"
-                    ? h(RefundsView, { rows: lists.refunds?.items, onChanged: reloadCurrent })
-                    : view === "deliveries"
-                      ? h(DeliveriesView, { rows: lists.deliveries?.items })
-                      : view === "tickets"
-                        ? h(TicketsView, { rows: lists.tickets?.items })
-                        : view === "audit"
-                          ? h(AuditView, { rows: lists.audit?.items })
-                          : h(SettingsView, { data: lists.settings ?? null }))
+          h("div", { className: "mam-panel-body" },
+            view === "setup"
+              ? h(SetupView, { data: lists.setup, onChanged: async () => { await reloadCurrent(); await load() }, go })
+              : view === "overview"
+              ? h(OverviewView, { data, go })
+              : view === "catalog"
+                ? h(CatalogView, { rows: lists.catalog?.items, onChanged: reloadCurrent })
+                : view === "orders"
+                  ? h(OrdersView, { rows: lists.orders?.items, onChanged: reloadCurrent })
+                  : view === "payments"
+                    ? h(PaymentsView, { checkouts: lists.checkouts?.items, events: lists.events?.items })
+                    : view === "refunds"
+                      ? h(RefundsView, { rows: lists.refunds?.items, onChanged: reloadCurrent })
+                      : view === "deliveries"
+                        ? h(DeliveriesView, { rows: lists.deliveries?.items })
+                        : view === "tickets"
+                          ? h(TicketsView, { rows: lists.tickets?.items })
+                          : view === "audit"
+                            ? h(AuditView, { rows: lists.audit?.items })
+                            : h(SettingsView, { data: lists.settings ?? null, go })))
       }
 
       // ---------- 客户端插件装配 ----------
       const name = "dsh-agent-business"
       const inject = ["slots", "sidebarRightTabs"]
-      const GUIDE_ICON = "data:image/svg+xml," + encodeURIComponent(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233370ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 9l1.5-5h15L21 9'/><path d='M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z'/><path d='M5 13v8h14v-8'/></svg>")
+      // 插件 logo（来自 agentbus.top favicon，32×32 PNG，内联避免额外请求）
+      const GUIDE_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAEr0lEQVR4nL1XXWgcVRT+zswku9nNZDPbZFObGGNIscUkNj5EFCy1tQ9ttK2YFq0iikL1pYJiQVAUtEUrjUUUIrEmD8UiqFSQVmT9oUpAoWki/tWkmqZpE5uabbK7MZmdmSt3Jpud2Znsblua8zJ3zrnc79zv/Nx7CVmiKMEmGOJTBGxgYHVEFMQ1CGMsSaBhBkQh6B/EYslf7HayjX3hkPw2iHYBEHB9RGeMdcam4s8BUO0O+JRy+TiB7sESCAP7JnY5vok7Ye40HJIPLhU4FwKtV0LyAXPMY05M7LfTHi4Bjj4gYDQO7P+Rof8iuyqgNRHCnjsINTKw9TMDsVmHWWek3ybxhAM5Y+4TgEiAEAkAR7YQjv3FcOAnAxcShQGvKAWebxWwuZ4yMRZd00Qw8UkOfG+2ZSwJDE9Zu+YLtNUTvmwX8Hhj/tzkc/jcNhs4X2s86Z5LDBslgNU6i8GS3gtAXQgoCkVQHL4BQX8I+9aIeIN4aRkAM8AM6wvGLJ1hQNN16JoKUpPQpv+F/l8cvee9nWVgN0lEVOpl7L8kYVdDCyQ5bANjOcH5VyQGQZIAQYbkC0KbmUbfxCgAw80AkezJqb9IxO5trVcMbtoYM/+tsQHRH8Az62rgl7zDJ3gpX2hbiaZa+ZrBrfkMjct92L027OkAhcvLHDVW6pPw65vr4ZfIBZ6c1TEyOQdVs/QLoPPfYoHhxhChRJrXGWmbgdmUjts7/sZMylnSUrZHd69a5gKfS+nYe/wffHRyCnNa7p7gkwgPN/uwZ60fPiHjPB/fVVeC6OBMbgdurgy4dv70kfOIni6sCXAHe/pmMTqtofP+EkcY68ql/DkQKBIc4CcG4wvgoihiR/s2bH9wqzlOi5c+OqSh92xqAZyvFSx2Oyy5Vc6E+/5MhrInHtuJva+9ZI7LymQc6j6cU//DWQ13Vku2pGQFVAFLJ5DlhJrK1K+ilF/RWNUzSWhWBwplwMiUWkt1hrfOrm5zh1ze7+rJq2+pIlupMk8GJDcBltfpPNi0OoBVkSL8cTGFeDyBl1/d51rES7+6grCxnjdAW6migBDourPJSGSg56FlaK31yKBFpHWFgK77REiw9wnDWjsfA5cSqqvDVZUK+HhnGD+PqfhzQoWqpelkDsZ4Aa0MA42VVke0g/P/iWQBDpwcTizaXpuqBDRFih0dzkpY84h0gGWD83HfmJbfgd/Hkxg4F0dzdcmivZ2DBR49DG3oWzOqUsM6JD/cnhN8YFzD0KRe2GH0yhcjVr/3BOf/Oma/6wBVNECoaMDc12+ZusXAVd3A6yecLTgtpITkaX4uZxvaW8LYv6UakuA+WOztNR/tHPzF6Aw+P51ygTPGpgWAznl59smpSezoPoOB0eRVg3PaH/k04Qlu7h40Qkqo7CARnkUOuaXSh5YaP5bLonlhtdzPNBezuuerYk4zMB7XcWpMw6BHzLOkg1/LG+ev5e576/UVHYLRLPC3Gn8uLTE4J+y9ycnEb+nrcLFSLh8j0IYlAQeLxi7HNwNIpSOqcgVj7F2TmusnOmN4Jw3OFa4HgaIEb+UvFv5omH+ee17bCxXGWII/z0H4CoJxiNNut/8PsG2OY2CNszQAAAAASUVORK5CYII="
 
       function apply(ctx) {
         const tabs = ctx.get("sidebarRightTabs")

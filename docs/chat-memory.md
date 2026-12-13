@@ -19,6 +19,7 @@
 | 12-11 | 官网化改版 | 首页改为项目官网：插件为绝对主角（market 为附带功能）、快捷安装指令 + 复制按钮、GitHub logo 跳插件仓库 |
 | 12-11 | 改名 | 品牌 **dsh-agent-business (DeepSeek Harness Agent Business) · DSH智能体商务**；网站仓库/文件夹改 `dsh-agent-business-website`；路由 `/merchants` → `/market`；网站提交 `7359ce9` |
 | 12-11 | 市场自动上/下架 | 插件新增 `market` 配置块 + `lib/market.js` + 4 个对话工具（list/unlist/sync/status）+ `maybeAutoList` 启动自动上架；市场侧新增 `manage_token` + `/api/unregister`；联调脚本 `scripts/demo-market.mjs` 走通全闭环；插件提交 `10b5c6a`、网站提交 `71be4b0` |
+| 12-13 | 环境隔离 + 接入向导 | `lib/env.js`：默认 prod（`merchant.json`/`.merchant-data`），`env: dev` / `DSH_AGENT_BUSINESS_ENV=dev` 切到 `merchant.dev.json`/`.merchant-data-dev`，本机演示数据已迁到 dev 路径；后台新增「接入」页：开店四步进度、支付宝 AI 付开通/材料/回调引导、app_id/密钥/env 引用/notify_url 表单直写 `payments.rails`；后端 `/setup`、`/setup/rail`（管理面）；`merchant_audit` 增加 env 与路径 |
 
 ## 2. 关键决策（已定，勿轻易推翻）
 

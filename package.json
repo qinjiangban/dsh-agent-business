@@ -20,11 +20,12 @@
     "agent-payments"
   ],
   "main": "index.js",
+  "icon": "icon.png",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.png"
   },
   "files": [
     "index.js",
@@ -32,16 +33,19 @@
     "lib",
     "cordis.patch.yml",
     "locale/*.json",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/OPERATING.md",
+    "docs/references",
     "examples",
     "extensions",
+    "icon.png",
     "icon.svg"
   ],
   "engines": {
     "dsh": ">=0.2.2-rc.0 <0.3.0"
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/constants.js && node --check lib/audit-log.js && node --check lib/pii.js && node --check lib/onboarding.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/backend.js && node --check lib/cards.js && node --check lib/mandate.js && node --check lib/mandate-sd-jwt.js && node --check lib/alipay.js && node --check lib/auth.js && node --check lib/ratelimit.js",
+    "check": "node --check index.js && node --check client.js && node --check lib/env.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/constants.js && node --check lib/audit-log.js && node --check lib/pii.js && node --check lib/onboarding.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/backend.js && node --check lib/cards.js && node --check lib/mandate.js && node --check lib/mandate-sd-jwt.js && node --check lib/alipay.js && node --check lib/auth.js && node --check lib/ratelimit.js",
     "test": "node --test \"tests/*.test.mjs\"",
     "validate": "node scripts/validate-merchant.mjs",
     "compile": "node scripts/compile-runtime.mjs",

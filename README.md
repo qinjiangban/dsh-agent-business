@@ -88,6 +88,7 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 安装后，应用**右侧栏**会出现「商家后台」标签（v0.2.0 起，桌面应用 0.2.2-rc.x 与 web 均可）：
 
 - **概览**：商家身份、能力档位、营业限额、merchant.json 与账本路径、校验警告；
+- **接入**：开店进度（档案/商品/收款/公网）+ 支付宝 AI 付开通引导与配置表单，保存即写入 `payments.rails`，无需手改 JSON；
 - **商品 / 订单 / 收银台 / 支付事件 / 退款 / 工单 / 交付**：账本实时视图，每 5 秒自动刷新；
 - **不再写入示例档案**：引导模式下只提示准备真实 `merchant.json`（可用 agentbus.top 造店），避免演示数据进入营业；
 - **重读档案**：修改 merchant.json 后热重载，无需重启。
@@ -95,6 +96,13 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 面板数据来自插件自带的同源 HTTP API（`/dsh-agent-business-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
 
 > 面板 API 面向本机商家、同源访问；请勿把应用的 webServer 端口暴露到公网。
+
+### 开发环境与生产环境（隔离）
+
+- **默认生产（prod）**：档案 `merchant.json`、账本 `.merchant-data/`；商家安装后即生产环境，不会看到开发者的演示数据与测试订单。
+- **开发（dev）**：档案 `merchant.dev.json`、账本 `.merchant-data-dev/`；两条路径互不相通，开发联调不会污染生产数据。
+- 开启方式（二选一）：插件配置 `env: dev`，或环境变量 `DSH_AGENT_BUSINESS_ENV=dev`；显式 `merchantFile` / `dataDir` 仍优先。
+- 后台标题会显示「开发环境」标记；生产环境只展示商家自己的档案与账本。
 
 ## 购物卡（买家侧，v0.3.0）
 

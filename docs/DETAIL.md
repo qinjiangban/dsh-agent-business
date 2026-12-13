@@ -23,9 +23,12 @@ dsh plugin --profile <你的profile> add github:qinjiangban/dsh-agent-business#<
 
 | 变量 | 作用 | 缺省 |
 |---|---|---|
-| `DSH_MERCHANT_FILE` | merchant.json 路径 | 启动目录 `merchant.json` |
-| `DSH_MERCHANT_DATA_DIR` | 账本数据目录 | 启动目录 `.merchant-data/` |
+| `DSH_AGENT_BUSINESS_ENV` | 运行环境：`prod`（默认）/ `dev` | `prod` |
+| `DSH_MERCHANT_FILE` | merchant.json 路径 | prod：启动目录 `merchant.json`；dev：`merchant.dev.json` |
+| `DSH_MERCHANT_DATA_DIR` | 账本数据目录 | prod：启动目录 `.merchant-data/`；dev：`.merchant-data-dev/` |
 | `DSH_WEBHOOK_SECRET` | 支付事件/下载令牌签名密钥 | 首次启动在数据目录生成 |
+
+> 开发环境也可以写在插件配置里（`env: dev`）。显式 `merchantFile` / `dataDir` 优先于环境默认值；商家安装后默认生产环境，用户级 `DSH_MERCHANT_FILE` 不要再指向开发夹具。
 
 ## 能力一览
 

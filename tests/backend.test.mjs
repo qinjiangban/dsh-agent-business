@@ -104,6 +104,12 @@ test('后台 API：/bootstrap 已停用，不再写入示例档案', async () =>
     assert.equal(boot.status, 410)
     assert.equal(boot.body.ok, false)
     assert.equal(boot.body.code, 'BOOTSTRAP_REMOVED')
+    // 引导模式下接入向导仍可打开：四步全未完成，不抛错
+    const setup = await h({ path: '/setup', method: 'GET' })
+    assert.equal(setup.status, 200)
+    assert.equal(setup.body.mode, 'bootstrap')
+    assert.equal(setup.body.steps.find((s) => s.id === 'profile').done, false)
+    assert.equal(setup.body.steps.find((s) => s.id === 'catalog').done, false)
     assert.equal(existsSync(merchantFile), false)
     assert.equal(rt.mode, 'bootstrap')
   } finally {
@@ -301,6 +307,71 @@ test('云端入口：/healthz 与 /webhook/payments（JSON 桥接模式）', asy
     assert.equal(wRes.status, 200)
     assert.equal(wRes.data.ok, true)
     assert.equal(rt.ledger.getOrder({ order_id: o.order.order_id }).order.status, 'paid')
+  } finally {
+    cleanup()
+  }
+})
+
+test('接入向导：/setup 四步状态 + 保存支付宝轨道后热刷新', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const h = createBackendHandler(rt)
+
+    const setup = await h({ path: '/setup', method: 'GET' })
+    assert.equal(setup.status, 200)
+    assert.equal(setup.body.ok, true)
+    assert.equal(setup.body.env.mode, 'prod')
+    assert.equal(setup.body.steps.length, 4)
+    assert.equal(setup.body.steps.find((s) => s.id === 'profile').done, true)
+    assert.equal(setup.body.steps.find((s) => s.id === 'catalog').done, true)
+    // 夹具只有 dry_run：收款步骤未完成
+    assert.equal(setup.body.steps.find((s) => s.id === 'payment').done, false)
+    assert.ok(setup.body.alipay_guide.console_url.startsWith('https://'))
+    assert.equal(setup.body.notify_url_suggestion, 'https://shop.example.invalid/webhook/payments')
+
+    // 配置不完整：写入 pending，不伪装成可收款
+    const partial = await h({
+      path: '/setup/rail',
+      method: 'POST',
+      body: JSON.stringify({ app_id: '2026000000000001' }),
+    })
+    assert.equal(partial.status, 200)
+    assert.equal(partial.body.connected, false)
+    assert.ok(partial.body.missing.includes('private_key_ref'))
+    assert.equal(partial.body.rail.status, 'pending')
+
+    // 补齐四项：connected，且引用自动补 env://
+    const full = await h({
+      path: '/setup/rail',
+      method: 'POST',
+      body: JSON.stringify({
+        rail_id: 'alipay',
+        app_id: '2026000000000001',
+        private_key_ref: 'ALIPAY_TEST_PRIVATE_KEY',
+        alipay_public_key_ref: 'env://ALIPAY_TEST_PUBLIC_KEY',
+        notify_url: 'https://shop.example.invalid/webhook/payments',
+      }),
+    })
+    assert.equal(full.status, 200)
+    assert.equal(full.body.connected, true)
+    assert.equal(full.body.rail.status, 'connected')
+    assert.equal(full.body.rail.config.private_key_ref, 'env://ALIPAY_TEST_PRIVATE_KEY')
+    assert.equal(full.body.rail.config.alipay_public_key_ref, 'env://ALIPAY_TEST_PUBLIC_KEY')
+    assert.equal(full.body.setup.steps.find((s) => s.id === 'payment').done, true)
+    // 未设置的环境变量要如实标出来
+    assert.deepEqual(full.body.setup.alipay.env_checks.map((c) => c.present), [false, false])
+    assert.equal(full.body.setup.alipay.missing.length, 0)
+
+    // 落盘并热刷新：重读档案后仍能看到该轨道
+    const onDisk = JSON.parse(readFileSync(join(dir, 'merchant.json'), 'utf8'))
+    assert.equal(onDisk.payments.rails.find((r) => r.rail_id === 'alipay').kind, 'alipay_aipay')
+    assert.equal(rt.merchant.payments.rails.find((r) => r.rail_id === 'alipay').status, 'connected')
+
+    // 非法 JSON 不落盘
+    const bad = await h({ path: '/setup/rail', method: 'POST', body: '{oops' })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.code, 'BAD_BODY')
   } finally {
     cleanup()
   }

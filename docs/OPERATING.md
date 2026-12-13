@@ -126,9 +126,12 @@ node scripts/compile-runtime.mjs merchant.json dist
 应用**右侧栏**的「商家后台」标签是账本的实时看板（5 秒自动刷新）：
 
 - 概览：商家身份、档位、限额、merchant.json / 账本路径、校验警告；
+- 接入：开店进度（档案 → 商品 → 收款 → 公网）+ 支付宝 AI 付开通步骤、材料清单与配置表单；保存后直接写入 `payments.rails` 并热重载；
 - 商品、订单、收银台、支付事件（含拒绝原因与重试次数）、退款、工单、交付七个列表视图；
 - 引导模式（无 merchant.json）下不提供示例档案写入：请提供商家自己的 `merchant.json` 后重启或点「重读档案」；
 - 「重读档案」热重载 merchant.json 与账本，改动配置后无需重启。
+
+开发环境与生产环境隔离：默认生产用 `merchant.json` + `.merchant-data/`；设置 `env: dev` 或 `DSH_AGENT_BUSINESS_ENV=dev` 后改用 `merchant.dev.json` + `.merchant-data-dev/`，演示数据不会进入商家生产档案。后台标题会显示「开发环境」。
 
 后台只是「看」账本；营业动作（下单、核验、退款出账）仍由 Agent 通过工具在会话中执行，退款出账照常走人工审批。后台数据接口为插件自带的同源 HTTP API（`/dsh-agent-business-api/*`），依赖宿主的 `webServer` 服务；服务缺失时后台不可用但营业工具不受影响。
 

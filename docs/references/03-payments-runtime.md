@@ -37,7 +37,7 @@
     "app_id": "2021...",
     "private_key_ref": "env://ALIPAY_APP_PRIVATE_KEY",
     "alipay_public_key_ref": "env://ALIPAY_PUBLIC_KEY",
-    "notify_url": "https://你的域名/webhook/payments/alipay",
+    "notify_url": "https://你的域名/webhook/payments",
     "seller_id": "2088..."            // 可选
   }
 }
@@ -48,6 +48,26 @@
 - 异步通知先由 `lib/alipay.js` 的 `verifyNotify()` 用支付宝公钥做 RSA2 验签，再 `notifyToEvent()` 归一化成内部事件，最后调 `verify_payment_event` 入账；
 - 主动查单用 `queryTrade()`，只作为兜底，不作为最终到账依据；
 - 官方明确**不支持沙箱**，且需签约「智能体代理支付」+ APP 支付；`agent_id` 要找支付宝 BD 做 KYA 申请后下发，`agent.pay` 加签属于智能体平台职责。
+
+### 商家接入（后台向导）
+
+商家不需要手写 JSON：应用右侧栏 →「商家后台」→「接入」页按四步走（店铺档案 → 商品 → 收款 → 公网地址）。
+
+1. **开通支付宝 AI 付**：打开 <https://aipay.alipay.com/>，按买家场景签约——
+   - 人类买家在店铺网页付款：开通「AI 网页应用收款」（Vibe Pay 基础收款），销售码 `I1080300001000041203`，需提交首页 / 商品页 / 支付页 3 张网站截图；
+   - Agent 在对话里代买：开通「智能体代理支付」（Agent Pay），`agent_id` 需找支付宝 BD 完成 KYA 后下发，`alipay.trade.agent.pay` 加签由智能体平台负责。
+2. **配置密钥**：在启动 dsh 前设置环境变量（只放变量，不写进档案）：
+
+   ```sh
+   ALIPAY_APP_PRIVATE_KEY=<应用私钥 PEM>
+   ALIPAY_PUBLIC_KEY=<支付宝公钥 PEM>
+   DSH_WEBHOOK_SECRET=<支付回调 HMAC 密钥，可省略由插件生成>
+   ```
+
+3. **保存轨道**：在「接入」页填写 app_id、两个密钥变量名、notify_url（建议 `https://你的域名/webhook/payments`）并保存；插件校验整份档案后写入 `payments.rails` 并热重载。
+4. **登记回调并联调**：把 notify_url 填到支付宝开放平台的应用配置；用一笔小额真实订单走通「下单 → 支付宝付款 → 回调验签 → 订单已支付」。支付宝 AI 付不支持沙箱，联调就是真实小额交易。
+
+校验器要求 `private_key_ref` / `alipay_public_key_ref` 必须是 `env://` 引用；面板会自动补前缀，明文密钥一律拒绝。
 
 ## 2. 选型：先问四句，再落表
 
