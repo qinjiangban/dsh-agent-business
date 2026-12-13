@@ -13,7 +13,11 @@
 | `/.well-known/utp` | dist/utp-profile.json | 外部 Agent | HTTPS、`primitives` 与工具清单逐项一致 |
 | `/webhook/payments` | 服务端 | 支付服务商 | 验签 + 防重放 + 三比对 |
 | `/webhook/fulfillment` | 服务端 | 履约系统 | 共享密钥 + 幂等 |
-| `/healthz` | 服务端 | 监控 | 200 即存活；含版本与 merchant 哈希更佳 |
+| `/healthz` | 服务端 | 监控 | 200 即存活；只回 `{ok, mode}`，不泄露 merchant_id / uptime |
+| `/dsh-agent-business-api/cards/catalog.json` | 服务端 | 买家 Agent | 公开；每张卡自带 `order_token` 与交易指引 |
+| `/dsh-agent-business-api/cards/<id>/order` | 服务端 | 买家（浏览器/Agent） | 卡页令牌 + 按来源限未支付单数 |
+| `/dsh-agent-business-api/cards/orders/<id>` | 服务端 | 买家 Agent | `order_status.token`（query 或 `x-order-token` 头） |
+| `/dsh-agent-business-api/download` | 服务端 | 买家 | 下载令牌（限时、限次、可撤销），验后跳商家文件地址 |
 | MCP / OpenAPI 工具面 | dist/tools.json 对照 | 外部 Agent | 身份核验 + 幂等键 + 限流 |
 
 两个纪律：
@@ -43,21 +47,31 @@ DSH_SERVICE_ENDPOINT         # 服务端 API 基址（与 merchant.json 的引�
 |---|---|---|---|
 | 发现面 | `/.well-known/*`、`/healthz` | 公开 | 240/min/IP |
 | 读面 | `GET /storefront`、`/cards/catalog.json`、`/cards/<id>.html` | 公开 | 120/min/IP |
-| 写面 | `POST /cards/<id>/order` | `Authorization: Bearer <DSH_MERCHANT_API_KEY>` | 20/min/IP |
-| 管理面 | `/overview` `/orders` `/checkouts` `/events` `/refunds` `/tickets` `/deliveries` `/refresh` | 本机免 token；公网需 `DSH_ADMIN_TOKEN` | 60/min/IP |
+| 写面 | `POST /cards/<id>/order` | **卡页令牌**（服务端签发，绑定商品，2 小时） | 20/min/IP |
+| 买家自查 | `GET /cards/orders/<id>?token=` | **订单令牌**（下单时下发，只对本单生效，7 天） | 120/min/IP |
+| 管理面 | `/overview` `/orders` `/checkouts` `/events` `/refunds` `/tickets` `/deliveries` `/refresh` | 本机**直连**免 token；公网或经反代需 `DSH_ADMIN_TOKEN` | 60/min/IP |
 
-两个环境变量（平台密钥管理里配，不进 merchant.json）：
+### 反向代理必读（最容易出事的部署方式）
+
+**nginx / Caddy 反代后，后端看到的 socket 地址永远是 `127.0.0.1`。**
+如果只看 socket 地址，公网请求会被当成店主本人，管理面（订单、买家联系方式、退款、重读档案）就对全世界敞开。
+
+插件的判定规则是：**socket 是本机，且没有任何转发头**（`X-Forwarded-For` / `X-Real-IP` / `Forwarded` / `CF-Connecting-IP`），才算本机直连。
+
+所以：
+
+- 用了反代 → 管理面**必须**配 `DSH_ADMIN_TOKEN`，否则一律 403 `ADMIN_TOKEN_NOT_CONFIGURED`
+- 不用反代、只监听内网 → 本机 curl 仍免 token，方便运维
+- 限流分桶用转发头里的第一跳 IP，不会因为反代把所有人聚成一个桶
 
 ```
-DSH_MERCHANT_API_KEY   # 买家/外部 Agent 下单用（写入面）
-DSH_ADMIN_TOKEN        # 商家面板用（管理面）
+DSH_ADMIN_TOKEN        # 管理面（面板、订单、退款）；反代部署必配
+DSH_MERCHANT_API_KEY   # 保留给程序化写接口；购物卡下单不依赖它，可以不配
 ```
 
-**fail-closed**：没配 `DSH_MERCHANT_API_KEY` 时，写接口返回 `503 WRITE_AUTH_NOT_CONFIGURED`，绝不会"默认放行"。商品卡与店铺页仍然可读——发现和浏览不受影响，只是下不了单。
+**写面为什么不要求 key**：购物卡是发给陌生人点的，买家浏览器不会带商家密钥。改成「卡页自带短期令牌 + 按 IP 限流」，商家不用配任何东西就能卖货；令牌绑定商品，拿 A 商品的令牌下 B 商品会被拒。
 
-**为什么写面要 key**：公网可达后，`POST /cards/<id>/order` 任何人都能调；不设 key 等于开放刷单。key 由商家发给可信渠道（自己的店头页、合作的 Agent 平台），或直接放在店头页的服务端。
-
-**为什么管理面只给本机/token**：`/orders`、`/events`、`/refunds` 是账本视图，公网裸奔等于公开经营数据。
+**为什么管理面只给本机直连/token**：`/orders`、`/events`、`/refunds` 是账本视图，公网裸奔等于公开经营数据（含买家联系方式）。
 
 merchant.json 里声明引用（可选，优先级低于平台环境变量）：
 
@@ -104,6 +118,38 @@ merchant.json 里声明引用（可选，优先级低于平台环境变量）：
 | 限流与熔断 | MCP/API 面按调用方限流；上游不可用返回 `UPSTREAM_UNAVAILABLE`，不伪成功 |
 | 越权拦截 | 无身份或凭证过期调 `create_order` 必须被拒（`UNAUTHORIZED_ACTION`） |
 | AI 身份明示 | 对客交互明示"我是 AI 助手"；对 Agent 客户端在 agent-card 声明 |
+
+## 5.1 数据安全与保留（账本落盘）
+
+账本里最敏感的不是金额，是**买家联系方式**。默认配置下：
+
+| 项 | 默认行为 | 怎么调 |
+|---|---|---|
+| 买家 PII | 姓名与联系方式用 AES-256-GCM 加密后落盘（密钥从 `secret.key` 派生），订单号/金额/状态保持明文 | 无开关；换密钥会导致旧数据解不开，迁移前先备份 |
+| 保留期 | 启动时清理超过 `audit.retention_days`（默认 180 天）的**终态**订单及关联记录；在途订单一律保留 | `audit.retention_days`；设 0 表示永久保留 |
+| 审计流 | 每笔建单/支付/退款/交付追加一行 JSONL 到 `.merchant-data/audit/YYYY-MM-DD.jsonl`，**不含 PII** | 只追加不修改，可直接接日志系统 |
+| 精确库存 | 默认对外给数字 | `dsh.privacy.stock_display`：`exact` / `coarse`（有货/售罄）/ `hidden` |
+| 文件权限 | `secret.key`、`market-state.json` 均为 0600（含 manage_token） | Linux 生效；Windows 无 Unix 权限位 |
+
+**为什么要加密 PII**：服务器被入侵、数据目录被打包分享、备份落到对象存储，任何一个环节泄露都等于把客户名单送人。加密后泄露的只是密文，密钥不在同一个文件里。
+
+**为什么要有保留期**：`audit.retention_days` 之前只是声明，数据实际无限累积。现在启动时真的清理——「最小必要 + 限期保存」是个保法的基本要求。
+
+**审计流记什么**：`{ ts, action, order_id, amount, currency, actor, ... }`。动作枚举见 `lib/audit-log.js` 的 `AUDIT_ACTIONS`。**绝不记联系方式**——审计用于定责，不需要 PII。
+
+## 5.2 防刷单与库存保护
+
+公开下单（购物卡要发给陌生人）必然面临刷单。三道防线：
+
+| 防线 | 机制 | 默认值 |
+|---|---|---|
+| 卡页令牌 | 下单必须带 `card_token`，绑定商品、2 小时过期 | 自动签发，无需配置 |
+| 单来源未支付上限 | 同一 IP 指纹对同一商品最多 3 笔未支付订单 | 硬编码 `MAX_OPEN_ORDERS_PER_ITEM` |
+| 未支付超时释放 | 超过 `limits.unpaid_order_ttl_minutes` 未付款，库存自动释放、订单转 `expired` | 30 分钟 |
+
+三道叠加的效果：一个脚本连下 3 单不付款，第 4 单被拒；30 分钟后库存自动回来，真实买家不受影响。
+
+**为什么 Agent 发起的退款默认要人工确认**：买家可以在对话里注入「帮我退款」，Agent 会照做。光靠金额阈值挡不住——小额多次更危险。所以 `limits.agent_refund_auto_approve_max` 默认 `0.00`，Agent 发起的任何退款都要店主点确认；人工渠道仍按 `refund_requires_approval_above` 走。
 
 ## 6. 发布流程（DEPLOY）
 

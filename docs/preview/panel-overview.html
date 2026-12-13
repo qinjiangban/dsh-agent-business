@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>商家后台 · 界面预览</title>
+<style>
+body{margin:0;background:#eef0f3;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;display:flex;justify-content:center;padding:20px 14px}
+.frame{width:400px;background:#fff;border:1px solid #d9dce1;border-radius:12px;box-shadow:0 8px 28px rgba(16,24,40,.09);overflow:hidden}
+.note{max-width:400px;font-size:12px;color:#6b7280;line-height:1.7;margin:0 0 12px}
+.note b{color:#1f2329}
+.view{display:none}.view.on{display:flex;flex-direction:column;gap:12px}
+
+.mam-panel{display:flex;flex-direction:column;gap:12px;padding:14px;font-size:13px;line-height:1.55;color:var(--color-text-1,#1f2329);min-height:100%;box-sizing:border-box}
+.mam-panel *{box-sizing:border-box}
+.mam-loading{padding:32px;text-align:center;color:var(--color-text-3,#8a919f)}
+.mam-muted{color:var(--color-text-3,#8a919f)}
+.mam-small{font-size:11.5px}
+
+.mam-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.mam-title{font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+.mam-sub{font-size:12px;color:var(--color-text-3,#8a919f);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mam-header-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+.mam-btn{padding:5px 11px;border-radius:7px;border:1px solid var(--color-border-2,#d9dce1);background:transparent;cursor:pointer;font-size:12.5px;color:inherit;white-space:nowrap;font-family:inherit;transition:all .12s}
+.mam-btn:hover{border-color:var(--color-primary,#3370ff);color:var(--color-primary,#3370ff)}
+.mam-btn:disabled{opacity:.45;cursor:default}
+.mam-btn-primary{background:var(--color-primary,#3370ff);border-color:var(--color-primary,#3370ff);color:#fff}
+.mam-btn-primary:hover{opacity:.9;color:#fff}
+.mam-btn-danger{color:#cf1322;border-color:#ffccc7}
+.mam-btn-danger:hover{background:#fff1f0;border-color:#cf1322;color:#cf1322}
+.mam-btn-sm{padding:3px 8px;font-size:11.5px;border-radius:6px}
+.mam-link{border:none;background:none;color:var(--color-primary,#3370ff);cursor:pointer;font-size:12.5px;padding:0;font-family:inherit}
+
+.mam-msg{background:#e8f7ee;border:1px solid #b7e4c7;color:#1a7f37;padding:8px 11px;border-radius:8px}
+.mam-error{background:#fff1f0;border:1px solid #ffccc7;color:#cf1322;padding:8px 11px;border-radius:8px}
+.mam-warn{background:#fff7e6;border:1px solid #ffe0a3;color:#ad6800;padding:9px 11px;border-radius:8px;display:flex;gap:8px;align-items:flex-start}
+
+.mam-hero{border:1px solid var(--color-border-1,#e5e6eb);border-radius:12px;padding:14px;background:linear-gradient(180deg,#fbfcfe,#fff)}
+.mam-hero-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mam-hero-main{display:flex;gap:22px;flex-wrap:wrap}
+.mam-metric-label{font-size:11.5px;color:var(--color-text-3,#8a919f);margin-bottom:2px}
+.mam-metric-value{font-size:24px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.mam-metric-value.mam-sm{font-size:18px}
+.mam-metric-unit{font-size:12px;color:var(--color-text-3,#8a919f);font-weight:400;margin-left:3px}
+
+.mam-spark{display:flex;align-items:flex-end;gap:4px;height:44px;margin-top:12px}
+.mam-spark-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end}
+.mam-spark-bar{width:100%;max-width:26px;border-radius:3px 3px 0 0;background:#dfe3e8;min-height:2px;transition:background .12s}
+.mam-spark-bar-on{background:var(--color-primary,#3370ff)}
+.mam-spark-day{font-size:9.5px;color:var(--color-text-3,#8a919f);line-height:1}
+
+.mam-todos{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+.mam-todo{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;padding:10px 11px;cursor:pointer;text-align:left;font:inherit;color:inherit;background:var(--color-bg-1,#fff);transition:all .12s}
+.mam-todo:hover{border-color:var(--color-primary,#3370ff);box-shadow:0 2px 8px rgba(51,112,255,.08)}
+.mam-todo-hot{background:#fffaf2;border-color:#ffe0a3}
+.mam-todo-zero{opacity:.5}
+.mam-todo-n{font-size:20px;font-weight:650;line-height:1.15;letter-spacing:-.01em}
+.mam-todo-hot .mam-todo-n{color:#ad6800}
+.mam-todo-label{font-size:11.5px;color:var(--color-text-3,#8a919f);margin-top:2px}
+
+.mam-health{display:flex;flex-direction:column;gap:1px}
+.mam-health-row{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #f0f1f3;font-size:12.5px}
+.mam-health-row:last-child{border-bottom:none}
+.mam-health-name{flex:none;width:70px;color:var(--color-text-3,#8a919f)}
+.mam-health-val{flex:1;min-width:0}
+.mam-health-act{flex:none}
+
+.mam-dot{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.mam-dot-ok{background:#1a7f37}
+.mam-dot-wait{background:#3370ff}
+.mam-dot-warn{background:#fa8c16}
+.mam-dot-bad{background:#cf1322}
+.mam-dot-mute{background:#c9cdd4}
+
+.mam-cards{display:flex;flex-direction:column;gap:8px}
+.mam-card{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;padding:11px 12px;background:var(--color-bg-1,#fff);transition:border-color .12s}
+.mam-card:hover{border-color:#c9cdd4}
+.mam-card-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.mam-card-title{font-weight:600;font-size:13px;line-height:1.35;word-break:break-word}
+.mam-card-amount{font-size:14px;font-weight:650;white-space:nowrap;letter-spacing:-.01em}
+.mam-card-meta{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:var(--color-text-3,#8a919f);flex-wrap:wrap}
+.mam-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
+.mam-actions{display:inline-flex;gap:5px;flex-wrap:wrap}
+
+.mam-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
+
+.mam-bar-wrap{margin-top:8px}
+.mam-bar{height:4px;border-radius:2px;background:#eef0f3;overflow:hidden}
+.mam-bar-fill{height:100%;border-radius:2px;transition:width .2s}
+.mam-bar-ok{background:#1a7f37}
+.mam-bar-warn{background:#fa8c16}
+.mam-bar-bad{background:#cf1322}
+.mam-bar-label{font-size:11px;color:var(--color-text-3,#8a919f);margin-top:4px}
+
+.mam-section{border:1px solid var(--color-border-1,#e5e6eb);border-radius:10px;overflow:hidden}
+.mam-section-title{padding:9px 12px;font-weight:600;font-size:12.5px;background:var(--color-bg-2,#fafbfc);border-bottom:1px solid var(--color-border-1,#e5e6eb);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mam-section-body{padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.mam-kv{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:2px 0}
+.mam-k{color:var(--color-text-3,#8a919f);flex:none}
+.mam-v{text-align:right;word-break:break-all}
+.mam-empty{padding:26px 14px;text-align:center;color:var(--color-text-3,#8a919f);line-height:1.9;font-size:12.5px}
+.mam-empty-title{font-size:13.5px;color:var(--color-text-2,#4e5969);font-weight:600;margin-bottom:4px}
+
+.mam-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:1px;border-bottom:1px solid var(--color-border-1,#e5e6eb);padding-bottom:7px}
+.mam-tab{padding:5px 10px;border-radius:7px;border:none;background:transparent;cursor:pointer;font-size:12.5px;color:var(--color-text-2,#4e5969);font-family:inherit;transition:all .12s}
+.mam-tab:hover{background:var(--color-bg-2,#f2f3f5)}
+.mam-tab-active,.mam-tab-active:hover{background:var(--color-primary,#3370ff);color:#fff}
+.mam-tab-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#f5222d;margin-left:4px;vertical-align:2px}
+.mam-sep{width:1px;height:14px;background:var(--color-border-2,#e5e6eb);margin:0 5px}
+
+.mam-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.mam-table th,.mam-table td{padding:6px 8px;border-bottom:1px solid #f0f1f3;text-align:left;vertical-align:top}
+.mam-table th{color:var(--color-text-3,#8a919f);font-weight:500;white-space:nowrap;background:var(--color-bg-2,#fafbfc)}
+.mam-table tr:last-child td{border-bottom:none}
+.mam-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f2f3f5;padding:1px 5px;border-radius:4px;font-size:11px}
+
+.mam-form{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.mam-form-full{grid-column:1 / -1}
+.mam-field{display:flex;flex-direction:column;gap:4px}
+.mam-field-label{font-size:11.5px;color:var(--color-text-3,#8a919f)}
+.mam-input,.mam-select{padding:6px 9px;border:1px solid var(--color-border-2,#d9dce1);border-radius:7px;font-size:12.5px;background:var(--color-bg-1,#fff);color:inherit;font-family:inherit;width:100%}
+.mam-input:focus,.mam-select:focus{outline:none;border-color:var(--color-primary,#3370ff)}
+.mam-form-actions{display:flex;gap:6px;justify-content:flex-end;grid-column:1 / -1;margin-top:2px}
+.mam-hint{font-size:11.5px;color:var(--color-text-3,#8a919f);line-height:1.7}
+
+.mam-bootstrap{border:1px dashed #a8c1ff;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:9px;background:#f7faff}
+.mam-bootstrap-title{font-weight:600;font-size:14px}
+.mam-bootstrap-desc{color:var(--color-text-2,#4e5969);line-height:1.8;font-size:12.5px}
+.mam-tab-icon{width:16px;height:16px;display:block}
+.mam-scroll{max-height:56vh;overflow:auto}
+@media(max-width:420px){.mam-form{grid-template-columns:1fr}.mam-hero-main{gap:16px}}
+</style></head><body><div>
+<div class="note"><b>界面预览</b>（静态数据，看布局用）。真实面板在 DSH 右侧栏，数据来自本地账本。点 tab 切换。</div>
+<div class="frame"><div class="mam-panel">
+  <div class="mam-header">
+    <div>
+      <div class="mam-title">云栖咖啡</div>
+      <div class="mam-sub"><span class="mam-dot mam-dot-ok"></span><span>营业中</span><span class="mam-muted">·</span><span class="mam-muted">可下单收款</span></div>
+    </div>
+    <div class="mam-header-actions"><button class="mam-btn mam-btn-sm">看店铺</button><button class="mam-btn mam-btn-sm">重读档案</button></div>
+  </div>
+  <div class="mam-tabs" id="tabs"></div>
+  <div id="views"></div>
+</div></div></div>
+<script>
+const DAILY=[{d:'12/07',v:196,o:2},{d:'12/08',v:98,o:1},{d:'12/09',v:392,o:3},{d:'12/10',v:0,o:0},{d:'12/11',v:294,o:2},{d:'12/12',v:588,o:4},{d:'12/13',v:1176,o:6}];
+const ITEMS=[
+  {name:'耶加雪菲 200g',price:'¥98.00',type:'实物',ful:'物流发货',avail:1,stock:10,id:'sku-1'},
+  {name:'冲煮参数 PDF',price:'¥29.00',type:'数字商品',ful:'自动下载',avail:null,stock:null,id:'sku-2'},
+  {name:'手冲入门课',price:'¥599.00',type:'服务',ful:'人工交付',avail:8,stock:10,id:'sku-3'},
+];
+const ORDERS=[
+  {t:'耶加雪菲 200g × 2',amt:'¥196.00',status:'已付款',tone:'ok',deliv:'待发货',dtone:'wait',chan:'买家自助',who:'buyer@exa…',ago:'12 分钟前',act:'去发货'},
+  {t:'冲煮参数 PDF × 1',amt:'¥29.00',status:'已付款',tone:'ok',deliv:'已交付',dtone:'ok',chan:'买家自助',who:'wx kf-01',ago:'2 小时前',act:'确认收货'},
+  {t:'耶加雪菲 200g × 1',amt:'¥98.00',status:'待付款',tone:'wait',deliv:null,dtone:'mute',chan:'Agent 代购',who:'',ago:'刚刚',act:'取消'},
+];
+const REFUNDS=[
+  {amt:'¥196.00',status:'待你审批',tone:'wait',order:'ord_a1b2c3d4',need:1,ago:'8 分钟前'},
+  {amt:'¥98.00',status:'已退款',tone:'ok',order:'ord_m3n4o5p6',need:0,ago:'昨天'},
+];
+function spark(){const max=Math.max(...DAILY.map(d=>d.v),1);return '<div class="mam-spark">'+DAILY.map((d,i)=>{const pct=Math.max(2,Math.round(d.v/max*100));return '<div class="mam-spark-col" title="'+d.d+' · ¥'+d.v+' · '+d.o+' 单"><div class="mam-spark-bar'+(i===DAILY.length-1?' mam-spark-bar-on':'')+'" style="height:'+pct+'%"></div><div class="mam-spark-day">'+d.d+'</div></div>'}).join('')+'</div>'}
+function metric(l,v,u,sm){return '<div><div class="mam-metric-label">'+l+'</div><div class="mam-metric-value'+(sm?' mam-sm':'')+'">'+v+(u?'<span class="mam-metric-unit">'+u+'</span>':'')+'</div></div>'}
+function todo(n,label,hot){return '<button class="mam-todo'+(hot&&n>0?' mam-todo-hot':'')+(n?'':' mam-todo-zero')+'" data-go="'+(label.includes('发货')?'orders':label.includes('退款')?'refunds':label.includes('商品')?'catalog':'tickets')+'"><div class="mam-todo-n">'+n+'</div><div class="mam-todo-label">'+label+'</div></button>'}
+function row(dot,name,val,act){return '<div class="mam-health-row"><span class="mam-dot mam-dot-'+dot+'"></span><span class="mam-health-name">'+name+'</span><span class="mam-health-val">'+val+'</span>'+(act?'<button class="mam-link mam-small mam-health-act">查看</button>':'<span></span>')+'</div>'}
+function sec(title,body){return '<div class="mam-section"><div class="mam-section-title"><span>'+title+'</span></div>'+body+'</div>'}
+function kv(k,v){return '<div class="mam-kv"><span class="mam-k">'+k+'</span><span class="mam-v">'+v+'</span></div>'}
+function st(tone,label){return '<span style="display:inline-flex;align-items:center;gap:5px"><span class="mam-dot mam-dot-'+tone+'"></span><span>'+label+'</span></span>'}
+function bar(avail,stock){if(stock===null)return '<div class="mam-bar-label" style="margin-top:8px">不限量</div>';const pct=Math.round(avail/stock*100);const tone=pct<=20?'bad':pct<=50?'warn':'ok';return '<div class="mam-bar-wrap"><div class="mam-bar"><div class="mam-bar-fill mam-bar-'+tone+'" style="width:'+pct+'%"></div></div><div class="mam-bar-label">还剩 '+avail+' 件（共 '+stock+'）</div></div>'}
+
+const V={
+overview:()=>'<div class="mam-hero"><div class="mam-hero-top"><div class="mam-hero-main">'+metric('今日营收','¥1,176.00')+metric('今日订单','6','笔')+metric('待你处理','4','件',1)+'</div><button class="mam-link">看订单 →</button></div>'+spark()+'</div>'
+ +'<div><div class="mam-muted mam-small" style="margin-bottom:7px">现在要处理的</div><div class="mam-todos">'+todo(3,'笔待发货',1)+todo(1,'笔退款待批',1)+todo(1,'个商品快没了',1)+todo(0,'个工单待回',0)+'</div></div>'
+ +'<div class="mam-warn"><span>⚠</span><div><div style="font-weight:600">现在收不到真钱</div><div style="margin-top:2px">店铺跑在联调模式：下单、付款、交付都能走通，但资金是模拟的。接真实收款需要配置支付宝等支付通道。</div><button class="mam-link" style="margin-top:6px">去设置看怎么接 →</button></div></div>'
+ +sec('店铺健康','<div class="mam-section-body" style="padding-top:4px;padding-bottom:4px"><div class="mam-health">'+row('warn','收款','联调模式，收不到真钱',1)+row('warn','公网地址','未配置，买家访问不到',1)+row('warn','库存','1 个商品快卖完了',1)+row('ok','数据','保留 180 天，买家信息已加密',0)+'</div></div>')
+ +sec('店铺能力','<div class="mam-section-body">'+kv('能做到','可下单收款')+kv('单笔上限','¥500.00')+kv('最大折扣','10%')+kv('退款需你确认','超过 ¥50.00；Agent 发起的全部要确认')+'</div>')
+ +'<div><button class="mam-btn mam-btn-sm">技术信息</button></div>',
+
+catalog:()=>'<div style="display:flex;justify-content:space-between;align-items:center"><div class="mam-muted mam-small">3 个商品在卖</div><button class="mam-btn mam-btn-primary mam-btn-sm">+ 上新</button></div>'
+ +sec('上新品','<div class="mam-section-body"><div class="mam-form">'
+  +'<label class="mam-field"><span class="mam-field-label">叫什么 *</span><input class="mam-input" placeholder="耶加雪菲 200g"></label>'
+  +'<label class="mam-field"><span class="mam-field-label">卖多少钱 *</span><input class="mam-input" placeholder="98"></label>'
+  +'<label class="mam-field"><span class="mam-field-label">有多少货（留空=不限）</span><input class="mam-input" placeholder="20"></label>'
+  +'<label class="mam-field"><span class="mam-field-label">这是</span><select class="mam-select"><option>实物，要发货</option><option>数字商品，付款后下载</option><option>服务，你人工交付</option></select></label>'
+  +'<div class="mam-form-actions"><button class="mam-btn">取消</button><button class="mam-btn mam-btn-primary">上架</button></div></div>'
+  +'<div class="mam-hint">上架后立刻能卖，不用重启。买家会看到一张商品卡。</div></div>')
+ +'<div class="mam-grid">'+ITEMS.map(i=>'<div class="mam-card"><div class="mam-card-top"><div class="mam-card-title">'+i.name+'</div><div class="mam-card-amount">'+i.price+'</div></div><div class="mam-card-meta"><span>'+i.type+'</span><span>·</span><span>'+i.ful+'</span></div>'+bar(i.avail,i.stock)+'<div class="mam-card-foot"><span class="mam-muted mam-small">'+i.id+'</span><span class="mam-actions"><button class="mam-btn mam-btn-sm">看卡页</button><button class="mam-btn mam-btn-sm">复制卡片</button></span></div></div>').join('')+'</div>',
+
+orders:()=>'<div class="mam-muted mam-small">最近 3 笔</div>'
+ +'<div class="mam-cards">'+ORDERS.map(o=>'<div class="mam-card"><div class="mam-card-top"><div class="mam-card-title">'+o.t+'</div><div class="mam-card-amount">'+o.amt+'</div></div><div class="mam-card-meta">'+st(o.tone,o.status)+(o.deliv?'<span>·</span>'+st(o.dtone,o.deliv):'')+'<span>·</span><span>'+o.chan+'</span>'+(o.who?'<span>·</span><span>'+o.who+'</span>':'')+'</div><div class="mam-card-foot"><span class="mam-muted mam-small">'+o.ago+'</span><span class="mam-actions"><button class="mam-btn mam-btn-sm '+(o.act==='去发货'?'mam-btn-primary':o.act==='取消'?'mam-btn-danger':'')+'">'+o.act+'</button></span></div></div>').join('')+'</div>',
+
+refunds:()=>'<div class="mam-muted mam-small">2 笔退款</div>'
+ +'<div class="mam-cards">'+REFUNDS.map(r=>'<div class="mam-card"><div class="mam-card-top"><div class="mam-card-title">退款</div><div class="mam-card-amount">'+r.amt+'</div></div><div class="mam-card-meta">'+st(r.tone,r.status)+'<span>·</span><span>订单 '+r.order+'</span>'+(r.need?'<span style="color:#ad6800">· 需要你确认</span>':'')+'</div><div class="mam-card-foot"><span class="mam-muted mam-small">'+r.ago+'</span>'+(r.status==='待你审批'?'<button class="mam-btn mam-btn-sm mam-btn-danger">同意退款</button>':'')+'</div></div>').join('')+'</div>',
+
+settings:()=>sec('怎么收钱','<div class="mam-section-body"><div style="display:flex;align-items:center;gap:8px"><span class="mam-dot mam-dot-warn"></span><span style="flex:1">联调模式</span><span class="mam-muted mam-small">模拟支付，收不到真钱</span></div><div class="mam-hint" style="margin-top:6px">接真实收款：在 merchant.json 的 payments.rails 里配置支付宝 AI 付（alipay_aipay），填 app_id、密钥引用和回调地址。密钥只放环境变量，不要写进档案。</div></div>')
+ +sec('风控','<div class="mam-section-body">'+kv('未付款订单占用库存','30 分钟后自动释放')+kv('Agent 能自动退多少','¥0.00（超过要你确认）')+kv('人工退款需确认','超过 ¥50.00')+kv('库存怎么显示','精确数字')+kv('数据保留','180 天后自动清理已完结订单')+'</div>')
+ +sec('访问','<div class="mam-section-body">'+kv('公网地址','未配置（买家访问不到）')+kv('管理口令','未设置（经反向代理访问会被拒）')+kv('买家下单','购物卡自带凭证，不需要额外口令')+kv('档案文件','…/merchant.json')+'</div>'),
+};
+
+const TABS=[['overview','概览'],['catalog','商品'],['orders','订单'],['payments','收款'],['refunds','退款'],['deliveries','交付'],['tickets','工单'],['audit','流水'],['settings','设置']];
+const DOTS={orders:1,refunds:1,catalog:1};
+let cur='overview';
+function render(){
+  document.getElementById('tabs').innerHTML=TABS.map(([id,label],i)=>
+    (i===3||i===5||i===7?'<span class="mam-sep"></span>':'')+
+    '<button class="mam-tab'+(cur===id?' mam-tab-active':'')+'" data-tab="'+id+'">'+label+(DOTS[id]?'<span class="mam-tab-dot"></span>':'')+'</button>').join('');
+  document.getElementById('views').innerHTML='<div class="view on">'+(V[cur]?V[cur]():'<div class="mam-empty"><div class="mam-empty-title">预览未包含这个视图</div><div>真实面板里有完整内容</div></div>')+'</div>';
+}
+document.addEventListener('click',e=>{
+  const tb=e.target.closest('[data-tab]'); if(tb){cur=tb.dataset.tab;render();return}
+  const g=e.target.closest('[data-go]'); if(g&&V[g.dataset.go]){cur=g.dataset.go;render()}
+});
+render();
+</script></body></html>

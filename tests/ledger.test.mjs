@@ -187,10 +187,12 @@ test('档位闸门：低档位拒绝建单与出账', () => {
   const r1 = G.createOrder({ client_order_id: 'c1', item_id: 'demo-ebook' })
   assert.equal(r1.ok, false)
   assert.equal(r1.code, 'TIER_DENIED')
+  // checkout_redirect 能收款就要能完成退款闭环：出账不再是档位闸门，
+  // 真正的防线是工具层的强制人工审批（见 approvalFor）
   const C = make('checkout_redirect')
   C.createOrder({ client_order_id: 'c1', item_id: 'demo-ebook', quantity: 1 })
   const r2 = C.issueRefund({ refund_id: 'rf_x' })
-  assert.equal(r2.code, 'TIER_DENIED')
+  assert.equal(r2.code, 'UNKNOWN_REFUND')
 })
 
 test('审批判定：出账必审批，超额退款需审批', () => {
@@ -333,4 +335,165 @@ test('争议链：仲裁买家胜诉 → 订单退款收敛为 CANCELLED', () =>
   const after = L.getOrder({ order_id: o.order.order_id })
   assert.equal(after.order.status, 'refunded')
   assert.equal(after.order.state_view.state, 'CANCELLED')
+})
+
+// ---------- 库存占用（下单即锁，取消/退款释放） ----------
+
+test('库存：下单即占用，取消后释放，杜绝超卖', () => {
+  const L = make()
+  const inv0 = L.checkInventory({ item_id: 'demo-physical' })
+  assert.equal(inv0.stock, 3)
+  assert.equal(inv0.committed, 0)
+  assert.equal(inv0.available, 3)
+
+  const a = L.createOrder({ client_order_id: 'inv-1', item_id: 'demo-physical', quantity: 2 })
+  assert.ok(a.ok)
+  const inv1 = L.checkInventory({ item_id: 'demo-physical' })
+  assert.equal(inv1.stock, 3) // 商家申报总量不变
+  assert.equal(inv1.committed, 2)
+  assert.equal(inv1.available, 1)
+
+  // 只剩 1 件，要 2 件必须拒绝（修复前会放行，导致超卖）
+  const b = L.createOrder({ client_order_id: 'inv-2', item_id: 'demo-physical', quantity: 2 })
+  assert.equal(b.ok, false)
+  assert.equal(b.code, 'OUT_OF_STOCK')
+  assert.equal(b.details.available, 1)
+
+  // 取消 → 释放
+  assert.ok(L.cancelOrder({ order_id: a.order.order_id }).ok)
+  const inv2 = L.checkInventory({ item_id: 'demo-physical' })
+  assert.equal(inv2.committed, 0)
+  assert.equal(inv2.available, 3)
+})
+
+test('库存：已成交继续占用，退款出账后才回补', () => {
+  const L = make()
+  const o = L.createOrder({ client_order_id: 'inv-3', item_id: 'demo-physical', quantity: 2 })
+  assert.ok(o.ok)
+  const chk = L.createCheckout({ order_id: o.order.order_id })
+  assert.ok(chk.ok)
+  const ev = {
+    event_id: 'evt-inv-3',
+    checkout_id: chk.checkout.checkout_id,
+    amount: '118.00',
+    currency: 'CNY',
+    status: 'paid',
+    occurred_at: '2026-12-10T10:00:00+08:00',
+  }
+  assert.ok(L.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, secret) } }).ok)
+  assert.equal(L.checkInventory({ item_id: 'demo-physical' }).available, 1)
+
+  const rf = L.requestRefund({ order_id: o.order.order_id, client_refund_id: 'rf-inv-3' })
+  assert.ok(rf.ok)
+  // 申请中仍占用：钱还没退，货还没回来
+  assert.equal(L.checkInventory({ item_id: 'demo-physical' }).available, 1)
+
+  const issued = L.issueRefund({ refund_id: rf.refund.refund_id, actor: 'owner' })
+  assert.ok(issued.ok)
+  assert.equal(L.checkInventory({ item_id: 'demo-physical' }).available, 3)
+})
+
+test('库存：非 fixed 库存源不由账本裁定', () => {
+  const L = make()
+  // demo-ebook 是 realtime_tool 源，账本不介入
+  const inv = L.checkInventory({ item_id: 'demo-ebook' })
+  assert.equal(inv.available, null)
+  assert.equal(inv.committed, null)
+  assert.equal(inv.bookable, true)
+  // 无库存上限：数量只受订单金额限额约束（2×199=398 < 500）
+  assert.ok(L.createOrder({ client_order_id: 'rt-1', item_id: 'demo-ebook', quantity: 2 }).ok)
+})
+
+// ---------- 报价条款约束 ----------
+
+test('报价条款：未锁定/范围不符/过期一律拒绝，条款价成交且不叠加折扣', () => {
+  let t = Date.parse('2026-12-10T10:00:00Z')
+  const m = structuredClone(fixture)
+  m.capabilities.tier = 'full_transaction'
+  const L = Ledger.open({ merchant: m, dir: null, secret, now: () => t })
+
+  const q = L.requestQuote({ client_quote_id: 'q-1', item_id: 'demo-physical', quantity: 1, target_price: '50.00' })
+  assert.ok(q.ok)
+  const qid = q.quote.quote_id
+
+  // 1) 未锁定条款不能下单
+  const notBound = L.createOrder({ client_order_id: 'qo-1', item_id: 'demo-physical', quantity: 1, quote_ref: qid })
+  assert.equal(notBound.code, 'NEGOTIATE.QUOTE.NOT_OPEN')
+
+  // 2) 商家还价后锁定
+  assert.ok(L.counterOfferQuote({ quote_id: qid, price: '50.00', side: 'seller' }).ok)
+  const bound = L.bindQuote({ quote_id: qid, expires_in_seconds: 600 })
+  assert.ok(bound.ok)
+  assert.equal(bound.binding_terms.unit_price, '50.00')
+
+  // 3) 数量与条款不符
+  const wrongQty = L.createOrder({ client_order_id: 'qo-2', item_id: 'demo-physical', quantity: 2, quote_ref: qid })
+  assert.equal(wrongQty.code, 'NEGOTIATE.QUOTE.SCOPE_MISMATCH')
+
+  // 4) 条款价成交，且不允许再叠加折扣
+  const stacked = L.createOrder({ client_order_id: 'qo-3', item_id: 'demo-physical', quantity: 1, quote_ref: qid, discount_pct: 5 })
+  assert.equal(stacked.ok, false)
+  assert.equal(stacked.code, 'INVALID_AMOUNT')
+
+  const okOrder = L.createOrder({ client_order_id: 'qo-4', item_id: 'demo-physical', quantity: 1, quote_ref: qid })
+  assert.ok(okOrder.ok)
+  assert.equal(okOrder.order.unit_price, '50.00') // 不是 list price 59.00
+  assert.equal(okOrder.order.total, '50.00')
+  assert.equal(okOrder.order.quote_terms.unit_price, '50.00')
+
+  // 5) 过期后拒绝
+  t += 601 * 1000
+  const expired = L.createOrder({ client_order_id: 'qo-5', item_id: 'demo-physical', quantity: 1, quote_ref: qid })
+  assert.equal(expired.code, 'NEGOTIATE.QUOTE.EXPIRED')
+})
+
+test('报价条款：即时报价（不落库）的 quote_id 只作溯源，不拦截下单', () => {
+  const L = make()
+  const q = L.calculateQuote({ item_id: 'demo-ebook', quantity: 1 })
+  assert.ok(q.ok)
+  const o = L.createOrder({ client_order_id: 'trace-1', item_id: 'demo-ebook', quantity: 1, quote_ref: q.quote.quote_id })
+  assert.ok(o.ok)
+  assert.equal(o.order.quote_terms, null)
+  assert.equal(o.order.total, '199.00')
+})
+
+test('库存：草案也占库存，且必须可取消（否则永久锁死）', () => {
+  const L = make()
+  const draft = L.createOrder({
+    client_order_id: 'draft-1',
+    item_id: 'demo-physical',
+    quantity: 2,
+    defer_complete: true,
+  })
+  assert.ok(draft.ok)
+  assert.equal(draft.order.status, 'draft')
+  assert.equal(draft.order.transaction_id, null)
+  // 草案同样占用，防止两段式下单期间被超卖
+  assert.equal(L.checkInventory({ item_id: 'demo-physical' }).available, 1)
+
+  const cancelled = L.cancelOrder({ order_id: draft.order.order_id, reason: '买家放弃' })
+  assert.ok(cancelled.ok)
+  assert.equal(L.checkInventory({ item_id: 'demo-physical' }).available, 3)
+})
+
+// ---------- 规格定价：绝对价与相对加价两种写法 ----------
+
+test('规格：price_delta 相对基价加价，支持负加价', () => {
+  const L = make()
+  const m = L.merchant
+  const item = m.catalog.find((i) => i.item_id === 'demo-physical')
+  item.variants = [
+    { variant_id: 'v-small', name: '小份', price_delta: '-10.00' },
+    { variant_id: 'v-large', name: '大份', price_delta: '20.00' },
+    { variant_id: 'v-abs', name: '绝对价', price: { amount: '99.00', currency: 'CNY' } },
+  ]
+  const base = L.calculateQuote({ item_id: 'demo-physical', quantity: 1 })
+  assert.equal(base.quote.total, '59.00')
+  assert.equal(L.calculateQuote({ item_id: 'demo-physical', quantity: 1, variant_id: 'v-small' }).quote.total, '49.00')
+  assert.equal(L.calculateQuote({ item_id: 'demo-physical', quantity: 1, variant_id: 'v-large' }).quote.total, '79.00')
+  assert.equal(L.calculateQuote({ item_id: 'demo-physical', quantity: 1, variant_id: 'v-abs' }).quote.total, '99.00')
+
+  const o = L.createOrder({ client_order_id: 'var-1', item_id: 'demo-physical', quantity: 2, variant_id: 'v-large' })
+  assert.ok(o.ok)
+  assert.equal(o.order.total, '158.00')
 })

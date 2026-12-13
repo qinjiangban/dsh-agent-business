@@ -32,11 +32,14 @@ const rail = {
   },
 }
 
-const merchant = { merchant: { id: 'starlight-courses', name: '云栖咖啡烘焙厂' } }
-const order = {
-  order_id: 'ord_test_1',
-  items: [{ item_id: 'sku_1', name: '耶加雪菲', quantity: 2, unit_price: '99.50', type: 'physical', description: '水洗 200g' }],
+// 真实账本订单形状：一单一商品、扁平字段（没有 items 数组）。
+// 早期用例用的是 { items: [...] }，与 ledger.createOrder 产出的对象不符，
+// 导致 goods_detail 恒为空却一直"测试通过"。
+const merchant = {
+  merchant: { id: 'starlight-courses', name: '云栖咖啡烘焙厂' },
+  catalog: [{ item_id: 'sku_1', name: '耶加雪菲', type: 'physical', description: '水洗 200g' }],
 }
+const order = { order_id: 'ord_test_1', item_id: 'sku_1', quantity: 2, unit_price: '99.50' }
 const checkout = {
   checkout_id: 'chk_test_1',
   order_id: 'ord_test_1',
@@ -70,6 +73,8 @@ test('支付宝：prepay 请求含必填字段与 RSA2 签名', () => {
   assert.equal(biz.total_amount, '199.00')
   assert.equal(biz.goods_detail[0].goods_id, 'sku_1')
   assert.equal(biz.goods_detail[0].quantity, '2')
+  assert.equal(biz.goods_detail[0].goods_name, '耶加雪菲') // 从 catalog 回查，不是空数组
+  assert.equal(biz.goods_detail[0].price, '99.50')
   assert.ok(biz.goods_detail[0].goods_category)
 })
 

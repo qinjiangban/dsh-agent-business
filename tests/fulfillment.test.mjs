@@ -40,5 +40,6 @@ test('下载 URL：按 service_endpoint 拼接', () => {
   const merchant = { dsh: { agent: { service_endpoint: 'https://api.example.com/' } } }
   const r = buildDownloadUrl(merchant, 'tok')
   assert.ok(r.ok)
-  assert.equal(r.url, 'https://api.example.com/deliver/download?token=tok')
+  // 指向插件自己的门禁端点（之前拼的 /deliver/download 从未注册，买家点了 404）
+  assert.equal(r.url, 'https://api.example.com/dsh-agent-business-api/download?token=tok')
 })

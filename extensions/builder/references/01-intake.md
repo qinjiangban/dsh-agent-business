@@ -47,16 +47,16 @@
 
 | 字段 | 取值 | 备注 |
 |---|---|---|
-| `type` | `physical` / `digital` / `subscription` / `service` / `appointment` / `custom` | 决定走哪套流程，见 `02` |
-| `price.amount` | 字符串数字，如 `"199.00"` | `quote_required` 时可为 `null` |
+| `type` | `physical` / `digital` / `subscription` / `service` | 决定走哪套流程，见 `02`。预约类用 `service` |
+| `price.amount` | 字符串数字，如 `"199.00"` | 按量/阶梯计价也必须给出基准价 |
 | `price.currency` | ISO 4217 | 可与商家默认不同，但要显式写 |
-| `price.pricing_type` | `fixed` / `starting_at` / `quote_required` | **不得把 `starting_at` 说成最终价** |
-| `variants[]` | `variant_id` / `name` / `price_delta` | 规格、套餐、版本 |
-| `availability.source` | `realtime_tool` / `static_catalog` | 有库存系统的必须选前者 |
-| `availability.stock` | 数字或 `null` | 静态目录可填快照值并注明时间 |
-| `fulfillment` | `shipping` / `download` / `account_activation` / `booking` / `manual_service` | 决定履约是否可自动 |
+| `price.pricing_type` | `fixed` / `usage` / `tiered` | **非 `fixed` 不得对外说成最终价** |
+| `variants[]` | `variant_id` / `name` / `price_delta`（或 `price.amount`） | 规格、套餐、版本；`price_delta` 可负 |
+| `availability.source` | `fixed` / `realtime_tool` / `manual` | 有库存系统的必须选 `realtime_tool` |
+| `availability.stock` | 非负整数（`source=fixed` 时必填） | 是申报总量；可售量由账本扣掉已占用订单后算 |
+| `fulfillment` | `shipment` / `download` / `account_activation` / `manual_service` | 决定履约是否可自动。预约/档期用 `manual_service` |
 | `terms_ref` | 指向 `policies[].policy_id` | 悬空引用会被校验器拦下 |
-| `status` | `active` / `inactive` / `out_of_stock` | 下架商品保留记录，不删除 |
+| `status` | `active` / `inactive` | 下架保留记录不删除；售罄用 `availability.stock=0` |
 
 ### 2.3 交易政策 `policies[]`
 
@@ -93,9 +93,9 @@ FAQ 的写法要求：**一个问题一个答案，不写"详情请咨询客服"
 
 | 字段 | 说明 |
 |---|---|
-| `rails[].kind` | `wechatpay` / `alipay` / `unionpay` / `jdpay` / `ecny` / `crypto_stablecoin` / `invoice` / `offline` |
+| `rails[].kind` | 运行时只认这五个：`alipay_aipay` / `wechat_aipay` / `unionpay_apop` / `jd_a2p2` / `dry_run`。`alipay_aipay` 有内置载荷生成，`dry_run` 用于联调，其余由商家桥接器填真实链接 |
 | `rails[].product` | Agent 支付产品：支付宝 `agent_pay` / `vibe_pay` / `skill_pay` / `machine_pay` / `token_pay`；微信 `ai_pay`；银联 `apop`；京东 `a2p2`。传统收单可不填 |
-| `rails[].status` | `connected` / `configured_not_tested` / `not_configured` |
+| `rails[].status` | `connected` / `pending` / `disconnected`（`pending` 对应"已配置未联调"） |
 | `rails[].merchant_account_verified` | 商户号是否已认证并具备收款权限（布尔） |
 | `rails[].currencies[]` | 该通道支持的币种 |
 | `rails[].checkout_mode` | `hosted_page` / `payment_link` / `api` |

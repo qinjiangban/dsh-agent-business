@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createRuntime } from '../lib/runtime.js'
 import { createBackendHandler, API_PATH } from '../lib/backend.js'
-import { buildProductCard, renderProductCardPage, renderStorefrontHtml, esc } from '../lib/cards.js'
+import { buildProductCard, renderProductCardPage, renderStorefrontHtml, esc, signCardToken } from '../lib/cards.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = join(here, 'fixtures', 'merchant.dryrun.json')
@@ -150,8 +150,18 @@ test('POST /cards/:id/order：建单 + 收银台、幂等、坏请求', async ()
   try {
     const rt = liveRuntime(dir)
     const h = createBackendHandler(rt)
+    const token = signCardToken(rt.secret, 'demo-ebook')
 
-    const r1 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ client_order_id: 'card-t-1', quantity: 2, contact: 'buyer@example.com' }) })
+    // 无卡令牌 → 拒绝（防跨站刷单），但商家不需要配任何 key
+    const noTok = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ quantity: 1 }) })
+    assert.equal(noTok.status, 403)
+    assert.equal(noTok.body.code, 'CARD_TOKEN_INVALID')
+
+    // 拿 A 商品的令牌去下 B 商品 → 拒绝
+    const wrongItem = await h({ path: '/cards/demo-physical/order', method: 'POST', body: JSON.stringify({ quantity: 1, card_token: token }) })
+    assert.equal(wrongItem.status, 403)
+
+    const r1 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ client_order_id: 'card-t-1', quantity: 2, contact: 'buyer@example.com', card_token: token }) })
     assert.equal(r1.status, 200)
     assert.equal(r1.body.ok, true)
     assert.equal(r1.body.duplicate, false)
@@ -163,14 +173,14 @@ test('POST /cards/:id/order：建单 + 收银台、幂等、坏请求', async ()
     assert.ok(r1.body.checkout.payload.kind_payload.payment_link)
 
     // 同幂等键重发 → 同一订单，不重复建
-    const r2 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ client_order_id: 'card-t-1', quantity: 2 }) })
+    const r2 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ client_order_id: 'card-t-1', quantity: 2, card_token: token }) })
     assert.equal(r2.status, 200)
     assert.equal(r2.body.duplicate, true)
     assert.equal(r2.body.order.order_id, r1.body.order.order_id)
     assert.equal(r2.body.checkout.checkout_id, r1.body.checkout.checkout_id)
 
     // 缺 client_order_id → 服务端自动生成
-    const r3 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ quantity: 1 }) })
+    const r3 = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ quantity: 1, card_token: token }) })
     assert.equal(r3.status, 200)
     assert.ok(r3.body.order.client_order_id.startsWith('card_'))
 
@@ -180,7 +190,7 @@ test('POST /cards/:id/order：建单 + 收银台、幂等、坏请求', async ()
     assert.equal(bad.body.code, 'BAD_BODY')
 
     // 数量非法
-    const q = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ quantity: 0 }) })
+    const q = await h({ path: '/cards/demo-ebook/order', method: 'POST', body: JSON.stringify({ quantity: 0, card_token: token }) })
     assert.equal(q.status, 400)
 
     // 未知商品
@@ -209,6 +219,179 @@ test('购物卡在 bootstrap 模式下优雅降级', async () => {
     const order = await h({ path: '/cards/x/order', method: 'POST', body: JSON.stringify({}) })
     assert.equal(order.status, 409)
     assert.equal(order.body.code, 'BOOTSTRAP')
+  } finally {
+    cleanup()
+  }
+})
+
+test('买家侧：catalog.json 自带下单令牌与机器可读指引', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const h = createBackendHandler(rt)
+    const r = await h({ path: '/cards/catalog.json', method: 'GET' })
+    assert.equal(r.status, 200)
+    assert.ok(r.body.count >= 2)
+    // 每张卡都带令牌，买家一次请求就够，不用逐张 GET
+    for (const c of r.body.cards) assert.equal(typeof c.order_token, 'string')
+    // 指引要写清怎么调、要带什么、怎么付
+    assert.equal(r.body.order_request.method, 'POST')
+    assert.ok(r.body.order_request.body.card_token)
+    assert.ok(r.body.order_request.payment)
+    assert.ok(Array.isArray(r.body.order_request.rules))
+  } finally {
+    cleanup()
+  }
+})
+
+test('买家侧：凭 order_status.token 自查订单，且不泄露联系方式', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const h = createBackendHandler(rt)
+    const token = signCardToken(rt.secret, 'demo-ebook')
+
+    const order = await h({
+      path: '/cards/demo-ebook/order',
+      method: 'POST',
+      body: JSON.stringify({ quantity: 1, contact: 'buyer@example.com', card_token: token }),
+    })
+    assert.equal(order.status, 200)
+    const status = order.body.order_status
+    assert.equal(typeof status.token, 'string')
+
+    const ok = await h({ path: `/cards/orders/${order.body.order.order_id}`, method: 'GET', query: { token: status.token } })
+    assert.equal(ok.status, 200)
+    assert.equal(ok.body.order.order_id, order.body.order.order_id)
+    assert.equal(ok.body.order.status, 'created')
+    // 买家可见摘要不含联系方式与内部字段
+    assert.equal(JSON.stringify(ok.body).includes('buyer@example.com'), false)
+
+    const bad = await h({ path: `/cards/orders/${order.body.order.order_id}`, method: 'GET', query: { token: 'nope' } })
+    assert.equal(bad.status, 403)
+    assert.equal(bad.body.code, 'ORDER_TOKEN_INVALID')
+
+    // 拿 A 单的令牌查 B 单 → 拒绝
+    const other = await h({
+      path: '/cards/demo-physical/order',
+      method: 'POST',
+      body: JSON.stringify({ quantity: 1, card_token: signCardToken(rt.secret, 'demo-physical') }),
+    })
+    const cross = await h({ path: `/cards/orders/${other.body.order.order_id}`, method: 'GET', query: { token: status.token } })
+    assert.equal(cross.status, 403)
+  } finally {
+    cleanup()
+  }
+})
+
+test('安全：同一来源对同一商品最多 3 笔未支付订单', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const h = createBackendHandler(rt)
+    const token = signCardToken(rt.secret, 'demo-ebook')
+    const ip = '203.0.113.9'
+
+    for (let i = 1; i <= 3; i++) {
+      const r = await h({
+        path: '/cards/demo-ebook/order',
+        method: 'POST',
+        body: JSON.stringify({ quantity: 1, card_token: token }),
+        clientIp: ip,
+      })
+      assert.equal(r.status, 200, `第 ${i} 单应该成功`)
+    }
+
+    const fourth = await h({
+      path: '/cards/demo-ebook/order',
+      method: 'POST',
+      body: JSON.stringify({ quantity: 1, card_token: token }),
+      clientIp: ip,
+    })
+    assert.equal(fourth.status, 429)
+    assert.equal(fourth.body.code, 'TOO_MANY_OPEN_ORDERS')
+
+    // 换个来源不受影响（不是全局限流）
+    const other = await h({
+      path: '/cards/demo-ebook/order',
+      method: 'POST',
+      body: JSON.stringify({ quantity: 1, card_token: token }),
+      clientIp: '198.51.100.7',
+    })
+    assert.equal(other.status, 200)
+  } finally {
+    cleanup()
+  }
+})
+
+test('安全：订单查询令牌可以放请求头，避免进访问日志', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    const h = createBackendHandler(rt)
+    const order = await h({
+      path: '/cards/demo-ebook/order',
+      method: 'POST',
+      body: JSON.stringify({ quantity: 1, card_token: signCardToken(rt.secret, 'demo-ebook') }),
+    })
+    const { url, token } = order.body.order_status
+    // handler 收的是去掉 API 前缀后的路径
+    const path = url.replace(API_PATH, '')
+
+    const viaHeader = await h({ path, method: 'GET', headers: { 'x-order-token': token } })
+    assert.equal(viaHeader.status, 200)
+    assert.equal(viaHeader.body.order.order_id, order.body.order.order_id)
+
+    // 错误令牌依旧拒绝
+    const bad = await h({ path, method: 'GET', headers: { 'x-order-token': 'nope' } })
+    assert.equal(bad.status, 403)
+  } finally {
+    cleanup()
+  }
+})
+
+test('数字交付：下载链接由插件门禁，验令牌、核销次数、跳商家文件地址', async () => {
+  const { dir, cleanup } = tmp()
+  try {
+    const rt = liveRuntime(dir)
+    // 给数字商品配一个文件地址 + 公网基址（否则拼不出链接）
+    rt.merchant.dsh.agent.public_base_url = 'https://shop.example.com'
+    rt.merchant.catalog.find((i) => i.item_id === 'demo-ebook').delivery_url = 'https://cdn.example.com/ebook.pdf'
+    const h = createBackendHandler(rt)
+
+    // 未支付 → 拒绝
+    const o = rt.ledger.createOrder({ client_order_id: 'dl-1', item_id: 'demo-ebook', quantity: 1 })
+    const unpaid = await h({ path: '/download', method: 'GET', query: { token: 'x.y' } })
+    assert.equal(unpaid.status, 410)
+
+    // 支付后签发令牌
+    const chk = rt.ledger.createCheckout({ order_id: o.order.order_id })
+    const ev = {
+      event_id: 'evt-dl-1',
+      checkout_id: chk.checkout.checkout_id,
+      amount: '199.00',
+      currency: 'CNY',
+      status: 'paid',
+      occurred_at: '2026-12-13T10:00:00Z',
+    }
+    const { signEvent } = await import('../lib/payments.js')
+    assert.ok(rt.ledger.verifyPaymentEvent({ payload: ev, headers: { 'x-dsh-signature': signEvent(ev, rt.secret) } }).ok)
+    const dl = rt.ledger.deliverDigitalGood({ order_id: o.order.order_id })
+    assert.match(dl.download_url, /\/dsh-agent-business-api\/download\?token=/)
+
+    const token = new URL(dl.download_url).searchParams.get('token')
+    const ok = await h({ path: '/download', method: 'GET', query: { token } })
+    assert.equal(ok.status, 200)
+    assert.ok(ok.body.includes('https://cdn.example.com/ebook.pdf'))
+    assert.ok(ok.body.includes(`剩余 ${dl.max_redemptions - 1} 次`))
+
+    // 再访问一次 → 计数增加
+    await h({ path: '/download', method: 'GET', query: { token } })
+    assert.equal(rt.ledger.collections.deliveries[0].redemptions, 2)
+
+    // 无效令牌
+    const bad = await h({ path: '/download', method: 'GET', query: { token: 'garbage' } })
+    assert.equal(bad.status, 410)
   } finally {
     cleanup()
   }

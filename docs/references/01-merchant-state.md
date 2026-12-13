@@ -1,5 +1,9 @@
 # 01 · 单一数据源：merchant.json 字段清单与追问策略
 
+> **不想手写这份档案？** 用 `merchant_create`：给出店名和商品清单（名字、价格、库存），
+> 其余字段由插件推导并生成，见 [15-quickstart.md](./15-quickstart.md)。
+> 本文件是推导规则的依据，也是需要精细调整时的手改参考。
+
 > 目标：用最少的轮次，把一家商户挤成一份可营业的 `merchant.json`。
 > 铁律：**问到的写进去，没问到的写 `TODO`。绝不替商家填空。**
 > 基础字段与 agent-merchant-builder 的 `01-intake.md` 同口径；本文件新增 **dsh 区块**（云端运行时配置）与**履约字段**。
@@ -32,10 +36,12 @@
 
 | 字段 | 取值 | 备注 |
 |---|---|---|
-| `type` | `physical` / `digital` / `subscription` / `service` / `appointment` / `custom` | 决定走哪套交付流程 |
-| `price.pricing_type` | `fixed` / `starting_at` / `quote_required` | 不得把 `starting_at` 说成最终价 |
-| `availability.source` | `realtime_tool` / `static_catalog` | 有库存/权益系统的必须选前者 |
-| `fulfillment` | `shipping` / `download` / `account_activation` / `booking` / `manual_service` | 决定交付能否自动化 |
+| `type` | `physical` / `digital` / `subscription` / `service` | 决定走哪套交付流程。旧名 `appointment`（预约）按 `service` 处理，`custom` 也已废弃 |
+| `price.pricing_type` | `fixed` / `usage` / `tiered` | `usage` 按量计费、`tiered` 阶梯价；非 `fixed` 不得对外说成最终价 |
+| `availability.source` | `fixed` / `realtime_tool` / `manual` | 有库存/权益系统的必须选 `realtime_tool`。旧名 `static_catalog` 按 `fixed` 处理 |
+| `availability.stock` | 非负整数（`source=fixed` 时必填） | 是**申报总量**，不是可卖量。账本会扣掉占用态订单后再报 `available`，见 `08-tool-contracts.md` §7.1 |
+| `fulfillment` | `shipment` / `download` / `account_activation` / `manual_service` | 决定交付能否自动化。旧名 `shipping` 按 `shipment` 处理、`booking` 按 `manual_service` 处理 |
+| `variants[].price` / `variants[].price_delta` | 绝对价 / 相对基价加价（可负） | 二选一；`price_delta` 用于"大份 +20、小份 -10"这类写法 |
 | `terms_ref` | 指向 `policies[].policy_id` | 悬空引用会被校验器拦下 |
 
 ### 2.3 交易政策 `policies[]`
@@ -50,6 +56,15 @@
 
 `tier`、`tools[]`、`allowed_actions[]`、`approval_required[]`、`forbidden_actions[]`。
 `limits` 三阈值必填：`max_order_amount`、`max_discount_pct`、`refund_requires_approval_above`。**没有阈值的授权等于无限授权。**
+
+另外两个安全相关阈值（有默认值，一般不用写）：
+
+| 字段 | 默认 | 作用 |
+|---|---|---|
+| `limits.unpaid_order_ttl_minutes` | 30 | 未支付订单占用库存的时长，超时自动释放（防匿名刷单锁货） |
+| `limits.agent_refund_auto_approve_max` | `0.00` | Agent 发起的退款可自动通过的额度；默认 0 = 一律人工确认（防对话注入） |
+
+`dsh.privacy.stock_display` 控制对外展示的库存精度：`exact`（默认，给数字）/ `coarse`（只给有货/售罄）/ `hidden`（不给）。精确库存会被竞品拿来推算销量。
 
 ### 2.6 支付 `payments.*`
 

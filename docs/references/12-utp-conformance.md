@@ -232,3 +232,33 @@ ActionResponse: { action, session_id, idempotency_key, primitive_state,
 > 已按 UTP 六原语口径实现交易语义；Profile 结构对齐规范 2026-07-29 草案；尚未通过 UTP 一致性验证，未与真实对手方联调。
 
 不能写"符合 UTP 规范""通过 UTP 认证"。
+
+---
+
+## 13. 2026-12-13 复审：协议面实测结果
+
+> 方法：把插件注册的 HTTP 面挂到真实 server，逐路径探测；同时用真实账本订单对象跑 prepay 构造。
+> 本节以**实测**为准，覆盖上文各节中已过时的判定。
+
+### 13.1 已修的对外虚报
+
+| 问题 | 实测证据 | 处理 |
+|---|---|---|
+| Profile 声明 `mcp` 端点 `/mcp` | `POST /mcp` → 404 `NO_ROUTE`（该路径从未注册） | 从 `services[]` 移除，只留 `rest` |
+| Profile 声明 `rest` 端点 `/utp` | `POST /utp/source/search` → 404 `NO_ROUTE` | 改为真实路径 `/dsh-agent-business-api` |
+| Profile 声明 `a2a` 端点 | 指向静态 `agent-card.json`，非任务端点 | 不再声明为 service |
+| `goods_detail` 恒为空 | `goodsDetailOf(order)` 读 `order.items`，而账本订单是扁平结构（无 `items`） | 改为从 `merchant.catalog` 回查商品名，输出单条明细 |
+| 六维 `transaction_mode` 静默降级 | 文档写 `rule_based`/`bargain`/`letter_of_credit`，代码只认 `rule`/`negotiation`/`lc` → 映射失败落 L0 | `MODE_LEVELS` 收两种写法；校验器对未知值直接报错 |
+
+### 13.2 仍未对齐（按严重度）
+
+1. **`checkout_jwt` 商家签名从未被验证**。`verifyMandateChain` 只做 `checkoutHashOf` 一致性比对，没有用商家公钥验 `checkout_jwt`。`MERCHANT_AUTHORIZATION_INVALID` / `_MISSING` 两个错误码定义了但从未抛出。实际不可利用（篡改后 Checkout/Payment Mandate 需重签，而验签公钥在商家侧），但「商家授权」这一环目前是空的。
+2. **Mandate 公钥语义未文档化**。`merchant.utp.mandate_keys` 只在 `lib/ledger.js:29` 读取、`lib/tools.js:185` 描述里提了一句，文档、示例、校验器都没有。没写清是买方公钥还是商家公钥——这决定 Mandate 链在买卖双方密钥分离时能否跑通。
+3. **ActionRequest / ActionResponse 信封缺失**（见 §2，未变）。工具返回 `{ok,...}`，无 `session_id` / `primitive_state` / `execution_result`。
+4. **无 `/utp/{primitive}/{action}` REST 投影，无 MCP 端点，无 A2A 任务端点**。外部 Agent 无法按协议直接调用，只能读发现面。
+5. **Profile 缺 `signing_keys` / `mandates` / `agent_authentication`**（见 §8，未变）。
+6. **`supported_mode_range` 是商家自报，不与实际能力交叉校验**。写 L3 不会检查是否真有对应工具。
+
+### 13.3 结论（对外表述口径不变）
+
+> 已按 UTP 六原语口径实现交易语义；Profile 结构与六维映射对齐规范草案，且只声明真实可达的传输；尚未通过 UTP 一致性验证，未与真实对手方联调。

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateMerchant, normalizeMerchant, ALL_TOOLS, TIER_TOOLS, TIER_GATES } from '../lib/schema.js'
+import { buildUtpProfile } from '../lib/a2a.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const load = name => JSON.parse(readFileSync(join(here, 'fixtures', name), 'utf8'))
@@ -80,8 +81,77 @@ test('档位：白名单与闸门一致', () => {
   assert.ok(TIER_TOOLS.guided_sales.includes('calculate_quote'))
   assert.ok(!TIER_TOOLS.guided_sales.includes('create_order'))
   assert.ok(TIER_TOOLS.checkout_redirect.includes('deliver_digital_good'))
-  assert.ok(!TIER_TOOLS.checkout_redirect.includes('issue_refund'))
+  // 可收款档位就应能完成退款（审批闸门在工具层兜底）
+  assert.ok(TIER_TOOLS.checkout_redirect.includes('issue_refund'))
   assert.equal(TIER_GATES.create_order, 'checkout_redirect')
-  assert.equal(TIER_GATES.issue_refund, 'full_transaction')
+  assert.equal(TIER_GATES.issue_refund, 'checkout_redirect')
   assert.ok(ALL_TOOLS.length >= 24)
+})
+
+// ---------- 规格与库存源别名 ----------
+
+test('规格：必须给出 price.amount 或 price_delta，且 variant_id 唯一', () => {
+  const base = () => normalizeMerchant(structuredClone(JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8'))))
+  const m = base()
+  m.catalog[0].variants = [{ variant_id: 'v1', name: 'A' }]
+  const noPrice = validateMerchant(m)
+  assert.equal(noPrice.ok, false)
+  assert.ok(noPrice.errors.some((e) => e.path.endsWith('.variants[0]')))
+
+  const dup = base()
+  dup.catalog[0].variants = [
+    { variant_id: 'v1', price_delta: '0.00' },
+    { variant_id: 'v1', price_delta: '5.00' },
+  ]
+  const dupReport = validateMerchant(dup)
+  assert.equal(dupReport.ok, false)
+  assert.ok(dupReport.errors.some((e) => e.message.includes('重复的 variant_id')))
+
+  const ok = base()
+  ok.catalog[0].variants = [
+    { variant_id: 'v1', price_delta: '0.00' },
+    { variant_id: 'v2', price_delta: '-5.00' },
+  ]
+  assert.equal(validateMerchant(ok).ok, true)
+})
+
+test('库存源：static_catalog 是 fixed 的别名，归一化后统一为 fixed', () => {
+  const m = normalizeMerchant(JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')))
+  m.catalog[1].availability = { source: 'static_catalog', stock: null }
+  const report = validateMerchant(m)
+  assert.equal(report.ok, true)
+  assert.ok(report.warnings.some((w) => w.path.endsWith('.availability.source')))
+  const normalized = normalizeMerchant(m)
+  assert.equal(normalized.catalog[1].availability.source, 'fixed')
+})
+
+test('六维 transaction_mode：文档写法能映射到 L 档，写错值被拦截', () => {
+  const base = () => JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8'))
+
+  // 文档/示例里的全名（rule_based / bargain / letter_of_credit）必须能映射
+  const docStyle = base()
+  docStyle.utp = {
+    ...docStyle.utp,
+    transaction_mode: {
+      pricing_mode: 'rule_based',
+      decision: 'bargain',
+      payment_structure: 'letter_of_credit',
+      fulfillment_structure: 'staged',
+      relationship_mode: 'framework',
+      compliance_level: 'credential_check',
+    },
+  }
+  assert.equal(validateMerchant(docStyle).ok, true)
+  const range = buildUtpProfile(normalizeMerchant(docStyle)).utp.supported_mode_range
+  assert.deepEqual(range.pricing_mode, ['L2'])
+  assert.deepEqual(range.decision_path, ['L2'])
+  assert.deepEqual(range.payment_structure, ['L3'])
+  assert.deepEqual(range.compliance_level, ['L1'])
+
+  // 写错值必须报错，不能静默落 L0
+  const bad = base()
+  bad.utp = { ...bad.utp, transaction_mode: { pricing_mode: 'auction_price' } }
+  const r = validateMerchant(bad)
+  assert.equal(r.ok, false)
+  assert.ok(r.errors.some((e) => e.path === 'utp.transaction_mode.pricing_mode'))
 })

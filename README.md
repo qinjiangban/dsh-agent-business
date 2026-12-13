@@ -53,7 +53,19 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 ## 快速开始
 
-1. 准备商家自己的 `merchant.json`（可用 [agentbus.top](https://agentbus.top) 造店，或按 `docs/references/01-merchant-state.md` 手写；不要用示例数据营业）。
+**最快路径：让 Agent 开店，不用手写任何 JSON。**
+
+1. 装插件：`dsh plugin --profile desktop add github:qinjiangban/dsh-agent-business`
+2. 对 Agent 说：「帮我开店。店名 X，卖 A 98 块库存 20、B 599（服务）、C 29（数字商品）」
+   → Agent 调 `merchant_create`，生成完整档案并列出「我替你决定了什么」
+3. 确认后 `save=true` 写入，重启 dsh 即进入营业模式
+4. 上新品：直接说「再上一个 D 39 块库存 12」→ `merchant_add_item` 写入并热刷新，不用重启
+
+完整说明见 [docs/references/15-quickstart.md](docs/references/15-quickstart.md)。
+
+**需要精细控制时**（手写或改造档案）：
+
+1. 准备 `merchant.json`（可用 [agentbus.top](https://agentbus.top) 造店，或按 `docs/references/01-merchant-state.md` 手写；不要用示例数据营业）。
 2. 放到 dsh 启动目录，或设置 `DSH_MERCHANT_FILE`。
 3. 启动 dsh，你的 Agent 即获得 33 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
 4. 发布 A2A 面：`node scripts/compile-runtime.mjs <你的 merchant.json> dist`，把 `dist/agent-card.json` 挂到 `/.well-known/agent-card.json`，`dist/utp-profile.json` 挂到 `/.well-known/utp`。

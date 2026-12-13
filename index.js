@@ -50,4 +50,25 @@ export function apply(ctx, config = {}) {
 
   // 可选：market.auto_list=true 时启动即上架市场（fire-and-forget，失败仅告警不阻塞营业）。
   maybeAutoList(runtime, ctx.logger)
+
+  // 引导模式：明确告诉用户下一步做什么，而不是让他自己去猜要配 120 个字段
+  if (runtime.mode === 'bootstrap') {
+    ctx.logger?.info?.(
+      '[dsh-agent-business] 还没有商家档案。对 Agent 说「帮我开店」，或直接调用 merchant_create：' +
+        '只需店名 + 商品清单（名字、价格、库存），其余字段自动生成。',
+    )
+  } else if (runtime.ledger) {
+    // 启动时按保留期清理一次终态订单。dsh 通常每天至少重启一次，
+    // 不必为此常驻定时器；买家联系方式不该无限期躺在磁盘上。
+    try {
+      const purged = runtime.ledger.purgeOlderThan()
+      if (purged.removed > 0) {
+        ctx.logger?.info?.(
+          `[dsh-agent-business] 已按保留期（${purged.retention_days} 天）清理 ${purged.removed} 笔终态订单，关联记录 ${purged.related} 条`,
+        )
+      }
+    } catch (err) {
+      ctx.logger?.warn?.(`[dsh-agent-business] 保留期清理失败：${err?.message ?? err}`)
+    }
+  }
 }

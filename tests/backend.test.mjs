@@ -273,7 +273,9 @@ test('云端入口：/healthz 与 /webhook/payments（JSON 桥接模式）', asy
     assert.equal(hRes.status, 200)
     assert.equal(hRes.data.ok, true)
     assert.equal(hRes.data.mode, 'live')
-    assert.equal(typeof hRes.data.uptime_s, 'number')
+    // 只回最小信息：不泄露 merchant_id / uptime（会被用来推断店铺与运行时长）
+    assert.equal(hRes.data.merchant_id, undefined)
+    assert.equal(hRes.data.uptime_s, undefined)
 
     const o = rt.ledger.createOrder({ client_order_id: 'wh-1', item_id: 'demo-ebook' })
     const c = rt.ledger.createCheckout({ order_id: o.order.order_id })

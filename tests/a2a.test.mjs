@@ -63,8 +63,9 @@ test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {
   }
 
   const transports = p.utp.services.map((s) => s.transport)
-  assert.deepEqual(transports.sort(), ['a2a', 'mcp', 'rest'])
-  for (const s of p.utp.services) assert.match(s.endpoint, /^https:\/\//)
+  // 只声明真实可达的传输：mcp 与 a2a 任务端点尚未实现，声明了就是虚报
+  assert.deepEqual(transports, ['rest'])
+  assert.match(p.utp.services[0].endpoint, /\/dsh-agent-business-api$/)
 
   for (const k of ['source', 'negotiate', 'purchase', 'pay', 'fulfill', 'resolve']) {
     assert.ok(p.utp.primitives[`utp.${k}`], `缺少 ${k}`)
@@ -110,4 +111,13 @@ test('桥接提示：事件形状与签名头', () => {
   const hint = buildBridgeHint(merchant)
   assert.ok(hint.verify_payment_event.payload.event_id)
   assert.ok(hint.verify_payment_event.signature_header.includes('x-dsh-signature'))
+})
+
+test('Agent Card：目录扩展给出实时商品入口，买家 Agent 不用猜路径', () => {
+  const m = normalizeMerchant(JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')))
+  const card = buildAgentCard(m)
+  const ext = card.extensions.find((e) => e.uri.includes('directory-extension'))
+  assert.ok(ext)
+  assert.match(ext.dsh_catalog_url, /\/dsh-agent-business-api\/cards\/catalog\.json$/)
+  assert.match(ext.dsh_storefront_url, /\/dsh-agent-business-api\/storefront$/)
 })

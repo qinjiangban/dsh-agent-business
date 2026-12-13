@@ -9,9 +9,10 @@
 |---|---|---|---|
 | `download` | 数字商品（文件/安装包/资料） | `deliver_digital_good` 签发限时下载令牌 | 下载令牌 + 有效期 |
 | `account_activation` | 数字商品（激活码/账号开通/会员） | `deliver_digital_good` 发激活码或开通账号 | 激活码 / 开通确认 |
-| `shipping` | 实物商品 | 回填物流单号 → `track_shipment` 可查 | 物流单号 + 轨迹 |
-| `booking` | 预约服务 | 档期确认（原子锁定时段） | 预约确认凭证 |
-| `manual_service` | 专业服务/定制 | 工单流转 + 人工交付 → 回填交付状态 | 交付回执 |
+| `shipment` | 实物商品 | 回填物流单号 → `track_shipment` 可查 | 物流单号 + 轨迹 |
+| `manual_service` | 服务/预约/定制 | 工单流转 + 人工交付 → 回填交付状态 | 交付回执 |
+
+旧名 `shipping` 按 `shipment` 处理、`booking` 按 `manual_service` 处理（预约的档期确认走人工交付回执，账本不内置档期锁）。
 
 `get_fulfillment_status` 是履约阶段对客户的唯一事实源。客户问"发了吗"只回答它返回的状态，不猜。
 

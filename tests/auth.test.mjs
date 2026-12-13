@@ -12,29 +12,23 @@ test('鉴权：公开面放行（well-known / healthz / 商品卡 / 店铺页）
   }
 })
 
-test('鉴权：写接口无 key → 401', () => {
+test('鉴权：购物卡下单不要求 Bearer（买家浏览器没有商家 key）', () => {
+  // 卡片是发给陌生人点的；放行到 handler，由卡页令牌 + 限流兜底
   const r = authorize({ path: '/cards/demo-ebook/order', method: 'POST', remote: '1.2.3.4' }, cfg)
-  assert.equal(r.ok, false)
-  assert.equal(r.status, 401)
-  assert.equal(r.body.code, 'API_KEY_REQUIRED')
+  assert.equal(r.ok, true)
+  assert.equal(r.scope, 'write')
+
+  // 未配置 apiKey 也不影响卡下单——这正是商家不用配开发者参数也能卖的关键
+  const noKey = authorize({ path: '/cards/demo-ebook/order', method: 'POST', remote: '1.2.3.4' }, { apiKey: null })
+  assert.equal(noKey.ok, true)
 })
 
-test('鉴权：写接口未配置 key → 503 fail-closed', () => {
-  const r = authorize({ path: '/cards/demo-ebook/order', method: 'POST' }, { apiKey: null })
-  assert.equal(r.ok, false)
-  assert.equal(r.status, 503)
-  assert.equal(r.body.code, 'WRITE_AUTH_NOT_CONFIGURED')
-})
-
-test('鉴权：正确/错误 API key', () => {
-  const ok = authorize({ path: '/cards/x/order', method: 'POST', headers: { authorization: 'Bearer k1' } }, cfg)
-  assert.equal(ok.ok, true)
-  assert.equal(ok.scope, 'write')
-
-  const bad = authorize({ path: '/cards/x/order', method: 'POST', headers: { authorization: 'Bearer nope' } }, cfg)
-  assert.equal(bad.ok, false)
-  assert.equal(bad.status, 401)
-  assert.equal(bad.body.code, 'API_KEY_INVALID')
+test('鉴权：管理面不接受任何绕道', () => {
+  const pub = authorize({ path: '/cards/x/order', method: 'GET', remote: '1.2.3.4' }, cfg)
+  assert.equal(pub.ok, true) // GET 卡 JSON 只读
+  const admin = authorize({ path: '/overview', method: 'GET', remote: '1.2.3.4' }, { apiKey: 'k1', adminToken: null })
+  assert.equal(admin.ok, false)
+  assert.equal(admin.status, 403)
 })
 
 test('鉴权：管理面本机免 token，公网必须 admin token', () => {
