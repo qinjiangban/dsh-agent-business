@@ -14,7 +14,7 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 | 模式 | 触发条件 | 已注册工具 |
 |---|---|---|
 | 引导（bootstrap） | 找不到 merchant.json / 校验失败 | `bootstrap_merchant`、`get_agent_identity`、`merchant_audit` |
-| 营业（live） | merchant.json 校验通过 | 白名单内全部商家工具（33 个，档位闸门生效） |
+| 营业（live） | merchant.json 校验通过 | 白名单内全部商家工具（35 个，档位闸门生效） |
 
 建档三种方式（任选其一）：
 

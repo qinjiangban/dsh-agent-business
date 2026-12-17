@@ -34,7 +34,7 @@ dsh plugin --profile <你的profile> add github:qinjiangban/dsh-agent-business#<
 
 - **账本状态机**：商品 → 报价 → 订单 → 收银台 → 支付核验 → 交付/物流 → 退款/工单，全部幂等（`client_order_id` / `event_id` / `client_refund_id` 去重）、全部留痕。
 - **三档分级**：`guided_sales`（只导购）/ `checkout_redirect`（建单收款+数字交付）/ `full_transaction`（含退款出账）。
-- **工具面**：营业模式 33 个（目录报价 8、订单 4、支付 3、交付 7、售后与争议 7、A2A 面 2、信任层 2），引导模式另有 `bootstrap_merchant` 建档工具。完整契约见 `docs/references/08-tool-contracts.md`。
+- **工具面**：营业模式 35 个（目录报价 8、订单 4、支付 4、交付 7、售后与争议 7、A2A 面 3、信任层 2），引导模式另有 `bootstrap_merchant` 建档工具。完整契约见 `docs/references/08-tool-contracts.md`。
 - **UTP 六原语对齐**：source / negotiate / purchase / pay / fulfill / resolve → 工具映射，`get_utp_manifest` 一键产出清单。
 - **A2A 对外面**：`get_agent_card` 产出 Agent Card，`scripts/compile-runtime.mjs` 生成可发布到 `/.well-known/` 的产物。
 - **安全铁律**：密钥只走 `env://`；验签失败/金额不符拒绝入账；已交付不支持自助退款；大额退款与出账必须人工审批；无审批通道时 fail-closed。

@@ -65,9 +65,9 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 
 **需要精细控制时**（手写或改造档案）：
 
-1. 准备 `merchant.json`（可用 [agentbus.top](https://agentbus.top) 造店，或按 `docs/references/01-merchant-state.md` 手写；不要用示例数据营业）。
+1. 准备 `merchant.json`（按 `docs/references/01-merchant-state.md` 手写，或让 Agent 用 `merchant_create` 生成；不要用示例数据营业）。
 2. 放到 dsh 启动目录，或设置 `DSH_MERCHANT_FILE`。
-3. 启动 dsh，你的 Agent 即获得 33 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
+3. 启动 dsh，你的 Agent 即获得 35 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
 4. 发布 A2A 面：`node scripts/compile-runtime.mjs <你的 merchant.json> dist`，把 `dist/agent-card.json` 挂到 `/.well-known/agent-card.json`，`dist/utp-profile.json` 挂到 `/.well-known/utp`。
 
 ## 公网部署（云端 dsh）
@@ -90,7 +90,7 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 - **概览**：商家身份、能力档位、营业限额、merchant.json 与账本路径、校验警告；
 - **接入**：开店进度（档案/商品/收款/公网）+ 支付宝 AI 付开通引导与配置表单，保存即写入 `payments.rails`，无需手改 JSON；
 - **商品 / 订单 / 收银台 / 支付事件 / 退款 / 工单 / 交付**：账本实时视图，每 5 秒自动刷新；
-- **不再写入示例档案**：引导模式下只提示准备真实 `merchant.json`（可用 agentbus.top 造店），避免演示数据进入营业；
+- **不再写入示例档案**：引导模式下只提示准备真实 `merchant.json`（用 `merchant_create` 生成或按文档手写），避免演示数据进入营业；
 - **重读档案**：修改 merchant.json 后热重载，无需重启。
 
 面板数据来自插件自带的同源 HTTP API（`/dsh-agent-business-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
@@ -146,14 +146,36 @@ MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Pytho
 ## UTP 面
 
 - **Profile**：`GET /.well-known/utp` 发布规范 Profile（`utp.version`、六维 `supported_mode_range`、`services`（rest/mcp/a2a）、`primitives`（含 `authorization` 与 `actions{mandate}`）、`roles`）；
-- **Mandate**：Pay 原语按 identity-authorization 章实现——三类 `vct`、`checkout_hash`/`transaction_id` 绑定、JWS Detached + ES256 + JCS，错误码 `MANDATE_*`；选择性披露（SD-JWT `_sd` / kb-jwt）尚未实现；
+- **Mandate**：Pay 原语按 identity-authorization 章实现——三类 `vct`、`checkout_hash`/`transaction_id` 绑定、JWS Detached + ES256 + JCS，错误码 `MANDATE_*`；并已实现 SD-JWT 选择性披露（`_sd` / `_sd_alg`）与 Key Binding JWT（`kb-jwt`，含 `sd_hash` / `aud` / `nonce` / `iat` 校验）；
 - **标识**：`trade_context_id`（`utp-ctx-`）与 `transaction_id`（`utp-txn-`）两级；`defer_complete` + `complete_order` 对应 purchase 的 create → complete 两段式；
 - **表述纪律**：只能说「按 UTP 规范字段实现、未通过一致性验证」，不能说「符合 UTP 规范」或「通过 UTP 认证」。逐项差距见 `docs/references/12-utp-conformance.md`。
+
+## 商业扩展（2026-12-18）
+
+- **Mandate 选择性披露 + kb-jwt**：`lib/mandate-sd-jwt.js` 支持 SD-JWT（`_sd` / `_sd_alg=sha-256` / 披露串）与 Key Binding JWT（`sd_hash` / `aud` / `nonce` / `iat`）；`verifyMandateChain` 同时接受旧 detached 形态与 SD-JWT 形态，`requireKeyBinding` 可强制要求 KB；错误码 `MANDATE_DISCLOSURE_INVALID` / `MANDATE_KB_INVALID`；
+- **争议证据包**：`raise_dispute` 自动把 `evidence_refs` + `evidence_items` 规范化、算 `bundle_hash`、HMAC 签名，落盘 `dataDir/evidence/<bundle_id>.json`；管理面 `GET /dsh-agent-business-api/evidence/<bundle_id>` 读取并验签；审计带 `bundle_id` 与证据数（不含证据原文）；
+- **独立连接器**：`extensions/agentbus-connector/`（零依赖、无账本依赖）+ CLI：`npm run connector -- list --merchant merchant.json`；`lib/market.js` 只剩兼容门面；
+- **B2B**：`b2b.invoice`（发票请求，`create_order` 带 `invoice`）、`b2b.bank_transfer`（`bank_transfer` 轨道 + `confirm_bank_transfer` 凭银行流水号幂等入账）、`b2b.contract.required_above`（达门槛必须有 `contract_ref`）；
+- **物理履约**：`track_shipment` 追加物流时间线（`picked_up / in_transit / out_for_delivery / delivered / exception`，支持批量 `events`、`location`、`event_at`），按 `dsh.delivery.logistics.tracking_url_template` 生成 `tracking_url`；`confirm_receipt` 记录签收回执 `proof_of_delivery`（`signature_ref` / `received_by` / `received_at`）；
+- **AIP/ACPs 接入**：完整步骤见 `docs/references/19-aip-acps-integration.md`（ACS 发布 → ATR 注册 → EAB 证书 → 回填 AIC → mTLS → ADP/AIP）；插件仍**不**实现 AIP 交互协议，不宣称已接入。
+
+## GB/Z 185 国标对齐（投影层）
+
+面向中国企业商家的国标适配，全部做成从 `merchant.json` 投影的适配层（`lib/gbz185.js`），**不改业务核心**：
+
+- **身份码（185.2/185.3）**：`dsh.identity` 支持 `code / issuer / issued_at / verification(unverified|pending|verified) / credential_ref(env://)`；只做关联与展示，不发放、不验校验码；
+- **智能体描述（185.4）**：`GET /.well-known/agent-description.json` —— 功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录（内容变了才升版）；
+- **工具清单（185.7）**：`npm run compile` 生成 `dist/tools.json`（按档位裁剪的营业工具，全量 40 个；名称、功能、入参 JSON Schema、幂等与审批边界）；
+- **AIP/ACPs 对接（P2）**：`GET /.well-known/acs.json` 输出 ACS 能力描述投影（`aic` 仅商家取得身份码后填写，插件不伪造）；ATR 注册 / CA 证书 / mTLS 由 AIP 参考实现负责；
+- **双向身份鉴别（可选）**：`dsh.auth.require_agent_identity` 开启后写接口要求 `X-Agent-Id`（+ 可选 `X-Agent-Credential`）；出站市场请求自动附身份头；审计带双方身份；
+- **自检**：`npm run selfcheck`（非官方评测，不构成认证；官方评测走"求索"体系）。
+
+> 表述纪律：只能说「按 GB/Z 185 的类别做了投影」，不能说「通过 GB/Z 185 认证」。详见 `docs/references/17-gbz185-alignment.md`、`docs/references/18-china-compliance.md`。
 
 ## 文档
 
 - [营业手册](docs/OPERATING.md) —— 建档、上线、运维全流程
-- [参考：云端论点](docs/references/00-cloud-thesis.md) · [商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md) · [UTP 规范一致性检查](docs/references/12-utp-conformance.md) · [lightvela 云端部署](docs/references/14-lightvela-deploy.md)
+- [参考：云端论点](docs/references/00-cloud-thesis.md) · [商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md) · [UTP 规范一致性检查](docs/references/12-utp-conformance.md) · [lightvela 云端部署](docs/references/14-lightvela-deploy.md) · [GB/Z 185 对齐](docs/references/17-gbz185-alignment.md) · [中国合规落地](docs/references/18-china-compliance.md) · [AIP/ACPs 接入指南](docs/references/19-aip-acps-integration.md)
 
 ## 安全边界（重要）
 

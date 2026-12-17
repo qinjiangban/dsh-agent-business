@@ -1,7 +1,7 @@
 # 12 · UTP 规范一致性检查（dsh-agent-business）
 
 > 检查基准：`ut-protocol.com/specification/latest`，2026-07-29 / 2026-07-30（状态 drafting）。
-> 检查对象：本插件 v0.3.0（工具面 33 个 + 账本 + UTP Profile + Mandate）。
+> 检查对象：本插件 v0.3.0（工具面 35 个 + 账本 + UTP Profile + Mandate + 证据包）。
 > 结论口径：**符合** / **部分符合** / **不符合** / **未实现**。只按规范原文判定，不按"意思差不多"判定。
 
 ## 0. 总体结论
@@ -15,10 +15,10 @@
 | 状态机 | StateView + state_version 已实现，DISPUTED 记录 previous_state | 基本符合 |
 | 错误格式 | 已补 severity/retryable/request_id/timestamp，保留旧字段 | 基本符合 |
 | 幂等 | 同键不同内容返回 `TRANSPORT.IDEMPOTENCY_CONFLICT` | 基本符合 |
-| Mandate | SD-JWT+kb 的 vct/绑定/ES256/JCS/错误码已对齐；选择性披露未实现 | 部分符合 |
+| Mandate | SD-JWT+kb：vct/绑定/ES256/JCS/错误码 + 选择性披露（_sd/_sd_alg）+ kb-jwt（sd_hash/aud/nonce/iat）已实现；远程证明/PSP 侧令牌不在插件范围 | 基本符合 |
 | Profile | 骨架 + authorization + actions{mandate} 已补；缺 signing_keys 与 mandates 块 | 部分符合 |
 | HAI 人机协同 | 有审批闸门，无协议表达 | 部分符合 |
-| L4 Agent 友好度 | 有 `valid_next_actions` 与标准错误；缺 HAI / Evidence / 结构化恢复路径 | 部分符合 |
+| L4 Agent 友好度 | 有 `valid_next_actions` 与标准错误；争议已生成 Evidence Bundle；缺 HAI 信封与结构化恢复路径 | 部分符合 |
 
 一句话：**业务语义已对齐，协议兼容完成了前半程（凭证、标识、错误），还差信封、状态视图、Action 粒度与 L4 自描述。**
 
@@ -30,7 +30,7 @@
 | 两级标识 | 订单带 `trade_context_id`；`defer_complete` → `complete_order` 生成 `transaction_id`；草案不能结账 |
 | 错误信封 | 失败结果带 `error{severity,retryable,retry_after,request_id,timestamp}`，旧字段保留 |
 | Profile | 原语声明补 `authorization{scope,required}`、`actions{mandate}`、`extensions[]` |
-| 仍未做 | SD-JWT 选择性披露 / kb-jwt、StateView、Action 粒度补齐、`idempotency_key` 统一、MCP 投影 |
+| 仍未做 | StateView、Action 粒度补齐、`idempotency_key` 统一、MCP 投影（已于 0.2 补齐前三项） |
 
 ## 0.2 本轮 P1（2026-12-11 23:30）
 
@@ -41,7 +41,7 @@
 | Action 粒度 | 补 `request_quote`(inquiry) / `counter_offer_quote`(counter-offer) / `bind_quote`(binding)、`reject_receipt`(fulfill.reject)、`raise_dispute` / `mediate_dispute` / `arbitrate_dispute`、`complete_order`(purchase.complete) |
 | 幂等冲突 | 同键不同内容返回 `TRANSPORT.IDEMPOTENCY_CONFLICT`，不再静默返回旧单 |
 | 传输诚实度 | `buildUtpRuntime.transport_status` 标明 rest/mcp/a2a 哪些真实现、哪些只是声明 |
-| 仍未做 | HAI 信封与 `suspend_id`、Evidence Bundle 审计引用、`/utp/{primitive}/{action}` REST 投影、MCP 端点、SD-JWT 选择性披露 |
+| 仍未做 | HAI 信封与 `suspend_id`、`/utp/{primitive}/{action}` REST 投影、MCP 端点；（2026-12-18 已补：SD-JWT 选择性披露 + kb-jwt、证据包 Evidence Bundle） |
 
 ## 1. 标识符
 
@@ -161,7 +161,8 @@ ActionResponse: { action, session_id, idempotency_key, primitive_state,
 - 规范 wire format 是 SD-JWT+kb，绑定锚点是 `checkout_hash` / `transaction_id`；
 - 现在的实现能自洽跑测试，但**无法与任何真实 UTP 对手方互通**——这正是"看起来对齐"最危险的地方。
 
-已按建议实现：`lib/mandate-sd-jwt.js` 做规范序列化/验签，`lib/mandate.js` 只做门面；SD-JWT 选择性披露与 kb-jwt 仍未实现，已在文档标注。
+已按建议实现：`lib/mandate-sd-jwt.js` 做规范序列化/验签，`lib/mandate.js` 只做门面；
+2026-12-18 补齐 SD-JWT 选择性披露（`_sd` / `_sd_alg`）与 Key Binding JWT（`kb-jwt`：`sd_hash`/`aud`/`nonce`/`iat` + ES256），`verifyMandateChain` 同时支持旧 detached 形态与 SD-JWT 形态（`requireKeyBinding` 可强制要求 KB）。仍未做：远程证明 / PSP 侧令牌发行方校验。
 
 ## 8. Profile
 

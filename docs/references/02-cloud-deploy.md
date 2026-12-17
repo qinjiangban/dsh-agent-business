@@ -11,6 +11,8 @@
 |---|---|---|---|
 | `/.well-known/agent-card.json` | dist/agent-card.json | 外部 Agent、平台 | HTTPS、CORS 允许公开读、内容与 tools.json 一致 |
 | `/.well-known/utp` | dist/utp-profile.json | 外部 Agent | HTTPS、`primitives` 与工具清单逐项一致 |
+| `/.well-known/agent-description.json` | dist/agent-description.json | 目录、合规审查 | GB/Z 185.4 描述投影（功能 / 权限 / 服务范围 / 修订记录） |
+| `/.well-known/acs.json` | dist/acs.json | AIP 注册/发现服务 | AIP/ACPs 能力描述投影（`aic` 未取得身份码时为 `null`，不伪造） |
 | `/webhook/payments` | 服务端 | 支付服务商 | 验签 + 防重放 + 三比对 |
 | `/webhook/fulfillment` | 服务端 | 履约系统 | 共享密钥 + 幂等 |
 | `/healthz` | 服务端 | 监控 | 200 即存活；只回 `{ok, mode}`，不泄露 merchant_id / uptime |

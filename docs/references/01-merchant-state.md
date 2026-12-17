@@ -99,6 +99,19 @@
     "agent_card": true,
     "utp_manifest": true
   },
+  "identity": {
+    "code": "1.2.156.3088.1.1.34C2.478BDF.3GF546.0PQT",
+    "issuer": "某智能体注册服务方",
+    "issued_at": "2026-12-01",
+    "verification": "pending",
+    "credential_ref": "env://DSH_AGENT_CREDENTIAL"
+  },
+  "auth": {
+    "api_key_ref": "env://DSH_MERCHANT_API_KEY",
+    "admin_token_ref": "env://DSH_ADMIN_TOKEN",
+    "require_agent_identity": false,
+    "require_agent_credential": false
+  },
   "webhooks": {
     "payments": {
       "path": "/webhook/payments",
@@ -143,6 +156,18 @@
 | `agent.service_endpoint` | 是 | 服务端 API 基址（可与 public_base_url 相同） |
 | `agent.deploy_target` | 是 | `dsh-cloud` / `self-hosted` / `other` |
 | `well_known.agent_card` / `utp_manifest` | 是 | 是否发布两份 well-known 文件；标 `true` 就必须实际发布 |
+| `identity.code` | 否 | 国标智能体身份码（GB/Z 185.2；AIC 形态 `1.2.156.3088.…` 共 10 段）。**插件只关联展示，不发放、不验校验码** |
+| `identity.issuer` / `issued_at` | 否 | 发放机构与时间 |
+| `identity.verification` | 否 | `unverified`（默认）/ `pending` / `verified`，商家自述；写 `verified` 但无 `issuer`/`credential_ref` 会告警 |
+| `identity.credential_ref` | 否 | 身份凭证引用，只接受 `env://变量名`；对外只暴露是否已配置，不暴露变量名 |
+| `auth.api_key_ref` / `admin_token_ref` | 公网建议 | 写接口 API key 与管理 token 的 `env://` 引用（见 `02-cloud-deploy.md`） |
+| `auth.require_agent_identity` | 否 | 开启后写接口必须带 `X-Agent-Id`（GB/Z 185.3 双向鉴别入站侧，默认 `false` 不影响人类买家） |
+| `auth.require_agent_credential` | 否 | 开启后写接口还须带 `X-Agent-Credential`（只验存在，不验真伪） |
+| `dsh.delivery.logistics.carrier` | 否 | 默认承运商（`track_shipment` 未传 carrier 时回退） |
+| `dsh.delivery.logistics.tracking_url_template` | 否 | 物流查询链接模板，含 `{tracking_no}` 占位符（如 `https://t.example.com/?no={tracking_no}`） |
+| `b2b.invoice.{enabled,type,title,tax_no,email}` | 否 | 发票能力配置；`type` 取 `none / digital_invoice / vat_special / vat_normal`；订单可用 `invoice:{title,tax_no?,email?,type?}` 请求发票 |
+| `b2b.bank_transfer.{enabled,account_name,bank_name,account_no,terms_days,note}` | 否 | 对公转账/账期；配合 `payments.rails` 的 `kind:"bank_transfer"` 使用；`terms_days` 为 0–180 |
+| `b2b.contract.required_above` | 否 | 合同门槛（金额字符串）；订单总额 ≥ 门槛时 `create_order` 必须带 `contract_ref`，否则 `B2B.CONTRACT_REQUIRED` |
 | `webhooks.payments.path` / `verify` | 是 | 支付回调路径与验签方式；`verify=none` 时不得标 `full_transaction` |
 | `webhooks.payments.replay_window_seconds` | 否 | 防重放窗口，建议 300 |
 | `delivery.digital.mode` | 是（有数字商品时） | `download_token` / `activation_code` / `entitlement` / `manual` |
