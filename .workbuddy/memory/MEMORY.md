@@ -31,7 +31,7 @@
 ## 约定
 
 - 包管理器用 pnpm（网站仓库）；pnpm 改名目录后必须修 node_modules 绝对链接。
-- 不得自动 git commit / push 到 GitHub，须用户同意。
+- 不得自动 git commit / push 到 GitHub，须用户同意；**Vercel 生产部署同样须用户明确同意**（2026-12-19 用户强调：没允许不能动，改完先本地预览等确认）。
 - 起本地 dev server 必须给预览链接并打开浏览器。
 - 网站仓库已改名 `agentbus.top`（GitHub qinjiangban/agentbus.top），本地 `github-code/agentbus.top`。
 
