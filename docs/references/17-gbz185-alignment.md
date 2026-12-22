@@ -17,9 +17,9 @@
 | 185.2 身份码 | `dsh.identity.code`（AIC/OID 形态）；`isAicCode()` 结构判定（**不验校验码**） | Agent Card 扩展、`get_agent_identity`、ACS `aic` |
 | 185.3 身份管理 | `verification`（`unverified/pending/verified`）+ `credential_ref`（`env://`）；`dsh.auth.require_agent_identity` / `require_agent_credential`；审计带双方身份 | `/.well-known/agent-description.json`、审计流、写接口 401 |
 | 185.4 智能体描述 | `buildAgentDescription()`：功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录 | `/.well-known/agent-description.json`、`get_agent_description`、`dist/agent-description.json` |
-| 185.5 智能体发现 | Agent Card 扩展带 `dsh_identity_verification`；目录（agentbus.top）索引并在检索/MCP 输出带验证状态 | `/.well-known/agent-card.json` |
+| 185.5 智能体发现 | Agent Card 扩展带 `dsh_identity_verification`；目录服务索引并在检索/MCP 输出带验证状态 | `/.well-known/agent-card.json` |
 | 185.6 智能体交互 | 仍由 A2A Card + UTP 承担；AIP 交互协议（JSON-RPC/mTLS/群组）未实现，见 §6 | — |
-| 185.7 工具调用 | `lib/tool-catalog.js`（40 个营业工具 + 2 个建档工具）+ `buildToolManifest()` | `dist/tools.json` |
+| 185.7 工具调用 | `lib/tool-catalog.js`（40 条：35 核心营业 + `merchant_add_item` + 4 个可选目录上架）+ `buildToolManifest()` | `dist/tools.json` |
 
 ## 2. P0 落地（已完成）
 
@@ -83,7 +83,7 @@
 
 ### 2.4 工具清单（185.7）
 
-- 元数据表：`lib/tool-catalog.js`（40 个营业工具 + 2 个引导工具）；
+- 元数据表：`lib/tool-catalog.js`（40 条：35 核心营业 + `merchant_add_item` + 4 个可选目录上架；引导模式另有 `merchant_create` / `bootstrap_merchant` / `get_agent_identity` / `merchant_audit` 4 个工具）；
 - `dist/tools.json` 由 `npm run compile` 生成：名称、分类、功能描述、`utp_action`、`read_only`、`idempotent`、`approval_required`、`tier_gate`、`always_available`、`parameters`（JSON Schema）；
 - **只列当前档位实际注册的工具**（始终注册工具 + 白名单），不把未注册工具写进清单；
 - 一致性由测试守住：`tests/gbz185.test.mjs` 解析 `lib/tools.js` 源码，工具名与目录必须一一对应，漏登记即失败。
@@ -117,7 +117,7 @@
 ### 3.2 发现面带验证状态（185.5）
 
 - Agent Card 目录扩展新增 `dsh_identity_verification`（`unverified/pending/verified`；无身份码时为 `null`，避免"空身份 + verified"误读）；
-- 目录侧（agentbus.top）读取该字段并索引，检索 / MCP 输出带 `identity_verification`；**只读展示，不参与排序，不做信任背书**。
+- 目录侧读取该字段并索引，检索 / MCP 输出带 `identity_verification`；**只读展示，不参与排序，不做信任背书**。
 
 ### 3.3 描述修订号
 

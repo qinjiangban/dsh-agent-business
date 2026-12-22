@@ -6,7 +6,7 @@
 
 > 目标：用最少的轮次，把一家商户挤成一份可营业的 `merchant.json`。
 > 铁律：**问到的写进去，没问到的写 `TODO`。绝不替商家填空。**
-> 基础字段与 agent-merchant-builder 的 `01-intake.md` 同口径；本文件新增 **dsh 区块**（云端运行时配置）与**履约字段**。
+> 基础字段与 `extensions/builder` 的 `01-intake.md` 同口径；本文件新增 **dsh 区块**（云端运行时配置）与**履约字段**。
 
 ## 1. 追问策略
 
@@ -24,7 +24,7 @@
 
 一次对话超过 6 轮还没进入字段填写，说明你在闲聊，不是在建档。
 
-## 2. 基础字段（与 agent-merchant-builder 同口径，摘要）
+## 2. 基础字段（与 extensions/builder 同口径，摘要）
 
 ### 2.1 商家身份 `merchant.*`
 
@@ -82,7 +82,7 @@
 
 ### 2.9 UTP 六原语与交易模式 `utp.*`
 
-与 agent-merchant-builder 同口径：`enabled`、`role`、`primitives`（六项布尔逐项显式声明）、`transaction_mode`（六维）、`mandate_chain`（四项）、`human_control`、`rollback`、`dispute`。六维不要一律填最高档：填 `quoted` 就得有报价通道，填 `credit` 就得有授信能力。
+与 extensions/builder 同口径：`enabled`、`role`、`primitives`（六项布尔逐项显式声明）、`transaction_mode`（六维）、`mandate_chain`（四项）、`human_control`、`rollback`、`dispute`。六维不要一律填最高档：填 `quoted` 就得有报价通道，填 `credit` 就得有授信能力。
 
 ## 3. dsh 区块：云端运行时配置（本插件新增）
 
@@ -198,6 +198,6 @@ python scripts/validate_merchant.py merchant.json
 
 ## 5. 云端营业后的持续维护
 
-- **改价/上新/换政策**：改 `merchant.json` → `validate_merchant.py` → `compile_runtime.py` → 重新发布 dist/ 与 well-known。
+- **改价/上新/换政策**：改 `merchant.json` → `npm run validate` → `npm run compile` → 重新发布 dist/ 与 well-known。
 - **改密钥/回调地址**：改平台密钥管理与部署环境变量，**不改** `merchant.json` 的引用（变量名不变）。
 - **云端产物禁止手改**：手改的 dist/ 会在下次编译被覆盖；发现问题回到 `merchant.json`。

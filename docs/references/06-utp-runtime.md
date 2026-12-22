@@ -2,7 +2,7 @@
 
 > UTP（Universal Trade Protocol，通用交易协议）由阿里巴巴 1688 联合中国电子技术标准化研究院、蚂蚁集团于 2026 年 7 月发布。
 > 本文件依据公开发布材料整理，属**工程实现口径**，不等于协议规范原文；正式接入前以 UTP 官方规范与提案流程为准。
-> 与 agent-merchant-builder 的 `09-utp-alignment.md` 同口径，本文件聚焦**云端运行时的接口映射**。
+> 与 `extensions/builder` 的 `09-utp-alignment.md` 同口径，本文件聚焦**云端运行时的接口映射**。
 
 ## 0. 规范落点（2026-07-29 drafting）
 

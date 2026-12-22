@@ -5,7 +5,7 @@
 
 ## 1. 公网端点清单
 
-`compile_runtime.py` 生成 `dist/endpoints.json`，按以下清单落位：
+`npm run compile`（`scripts/compile-runtime.mjs`）生成 `dist/endpoints.json`，按以下清单落位：
 
 | 端点 | 文件/来源 | 谁访问 | 要求 |
 |---|---|---|---|
@@ -157,7 +157,7 @@ merchant.json 里声明引用（可选，优先级低于平台环境变量）：
 
 ```
 1. python scripts/validate_merchant.py merchant.json      # 必须 0 错
-2. python scripts/compile_runtime.py merchant.json --out dist
+2. npm run compile -- merchant.json dist
 3. 核对 dist/manifest.json 的源哈希 = 当前 merchant.json 的哈希
 4. 部署环境变量（env.template → 密钥管理）
 5. 发布 well-known 两份 + 挂载 knowledge/ + 注入 system-prompt.md

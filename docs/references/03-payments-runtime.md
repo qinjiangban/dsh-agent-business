@@ -1,6 +1,6 @@
 # 03 · 收付款运行时：四家选型、回调验签、状态机、对账退款
 
-> 云端营业的钱链路。与 agent-merchant-builder 的 `10-agent-payments.md` / `03-payment-settlement.md` 同口径；
+> 云端营业的钱链路。与 `extensions/builder` 的 `10-agent-payments.md` / `03-payment-settlement.md` 同口径；
 > 本文件聚焦**运行时**：收到钱怎么认、认了怎么记账、错了怎么退。
 > 费率、准入、接口会调整，落地前以四家官方最新文本与合同为准。
 

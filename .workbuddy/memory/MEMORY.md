@@ -48,3 +48,22 @@
 - 文档：`docs/references/17-gbz185-alignment.md`、`18-china-compliance.md`；specs 新增 agent-description/1.0、tool-manifest/1.0。
 - 网站（agentbus.top）：目录扩展/检索/MCP 输出带 `identity_verification`，详情页展示，目录协议文档同步。
 - 红线：不发放身份码；不宣称"通过 GB/Z 185 认证"；不为国标重写核心；AIP 的 ATR/CA/mTLS 不代劳。
+
+## 文档口径（2026-12-22 用户明确）
+
+- **插件 README/文档以插件能力为主体**，不塞 agentbus.top 的战略与市场资料；
+  目录相关一律写「目录服务 / 发现目录」，agentbus.top 只作举例。
+- **网站文档是同步产物**：`agentbus.top/content/docs/` 里 plugin 仓库那几篇由
+  `npm run sync:docs`（默认从同级目录 `../dsh-agent-business` 复制）覆盖。
+  改文档先改插件仓库，再跑同步；网站自有的只有 `directory-protocol.md`、
+  `agent-interconnection-standards.md`、legal 两篇与 `manifest.json`。
+- 写文档必须**先核代码事实**再落笔：工具数（核心 35 / 目录 40 / 引导 4）、端点、鉴权、限流数字
+  都以 `lib/` 实现为准；此前 14 号文档曾把「购物卡下单需 Bearer key」写错（实际用卡令牌）。
+- 现行口径：写面凭**卡令牌**（`card_token`，绑定商品、2 小时）；`DSH_MERCHANT_API_KEY` 可选；
+  `DSH_ADMIN_TOKEN` 公网/反代必配；限流按 `X-Forwarded-For` 第一跳分桶（240/120/20/60 每分钟）。
+
+## 已知落差（2026-12-22 核对）
+
+- **目录注册契约**：插件连接器实现 0.3（`manage_token`）；agentbus.top 已升 0.5
+  （`agent_endpoint_url` + `protocols` 必填、域名/站点控制权验证、下架改账号登录）——待更新连接器。
+- 网站 `/dsh-agent-business` 页与 `content/docs/overview.md` 仍是旧工具数/测试数，待同步。

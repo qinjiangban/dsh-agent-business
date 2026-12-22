@@ -27,7 +27,7 @@
 
 ## 3. utp-manifest.json 的发布
 
-- 由 `compile_runtime.py` 生成，发布到 `/.well-known/utp`。
+- 由 `npm run compile`（`scripts/compile-runtime.mjs`）生成，发布到 `/.well-known/utp`。
 - `primitives` 六项每项 `supported` 必须与 `tools.json` 逐项一致（校验器强制）。
 - 对外只说"**已按 UTP 六原语口径实现**"，不得说"已通过 UTP 认证"（认证需官方提案与认证流程）。
 - `utp.certified` 字段不得自行声明。

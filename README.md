@@ -1,28 +1,37 @@
 # dsh-agent-business
 
-**DSH智能体商务插件**：让 dsh Agent 成为可收付款、可履约交付、可对接外部用户与外部 Agent（A2A/UTP）的商家云 Agent。
+**把一家店装进你的 dsh Agent。** 商品与报价、下单与收款、交付与履约、退款与争议、对外协议面与商家后台，一个插件全部给到；档案、账本、密钥都留在商家自己的环境里。
 
-> 项目官网：**[agentbus.top](https://agentbus.top)** · DSH智能体商务（插件安装、能力介绍、智能体市场）
->
-> 这是一个 dsh（DeepSeek Harness）**组合包（bundle）**：本插件负责**开店营业**（运行时），造店内核在 [`extensions/builder`](extensions/builder)，同一仓库维护、同一份 `merchant.json` 契约。
+`DSH 插件` · `MIT` · `零运行时依赖` · `185 项自动化测试`
 
-## 这是 DSH 的一种实现，不是唯一实现
+---
 
-商家要进入开放发现网络，**不必须用本插件**。`specs/merchant-endpoint-contract.md` 定义了一份
-Runtime 无关的商家接入契约：任何技术栈（DSH、自研 Node.js、Python Agent、其他支持开放协议的运行环境），
-只要满足必需端点，就是合格商家，可被目录收录、被买家 Agent 交易。
+## 它解决什么
 
-自查 / 入驻审核用同一个工具：
+dsh（DeepSeek Harness）里的 Agent 能聊天、能调工具，但离「能营业」还差一层：商品、库存、订单、收款核验、交付、售后、对账，以及给外部 Agent 用的发现端点。
 
-```sh
-node scripts/verify-merchant.mjs https://shop.example.com
-```
+本插件把这一层做成 **35 个可调用的商家工具 + 一套本地账本 + 一组对外 HTTP 端点 + 一个右侧栏商家后台**：
 
-输出 `PASS` / `PARTIAL` / `FAIL`，退出码 0/0/1，便于接 CI 与入驻流程。
+- 店主在对话里说人话就能开店、上新、发货、退钱；
+- 人类买家点开店铺页 / 商品卡直接下单；
+- 外部 Agent 通过 A2A Agent Card、UTP Profile、GB/Z 185 描述投影发现并调用这家店；
+- 24 小时云端常驻：所有端点挂在宿主 `webServer` 上，配好公网即可营业，不需要另起服务；
+- 不依赖任何中心化平台：不配置目录地址时，一切照常工作。
 
-**本插件不依赖任何中心化市场。** 不配置 `market.url` 时，插件照样生成 Agent Card、UTP Profile、
-商品目录与下单端点，任何 A2A 客户端都可直连交易；`agentbus.top` 只是一个可选的额外曝光渠道，
-配置后启动即自动上架（`market.auto_list`，失败仅告警、不阻塞营业），停用则删 `market-state.json` 即脱离。
+## 能力总览
+
+| 域 | 插件做什么 |
+|---|---|
+| 商品与报价 | 目录检索 / 商品详情 / 库存与可售量 / 报价；三级议价：询盘 → 还价 → 锁定条款（带有效期） |
+| 订单 | 幂等建单、`defer_complete` + `complete_order` 两段式确认交易边界、取消、超时释放库存 |
+| 收款 | 收银台、支付状态查询、回调验签入账；轨道 `dry_run`（联调）/ `alipay_aipay`（支付宝 AI 付）/ `bank_transfer`（对公转账）；大额退款与出账走审批闸门 |
+| 交付 | 数字商品下载令牌（限时、限次、可撤销）；物流时间线、签收回执、买家拒收；权益开通与人工交付留痕 |
+| 售后与争议 | 工单、退款申请与出账、争议 `raise → mediate / arbitrate`；自动生成**证据包**（规范化条目 + `bundle_hash` + HMAC 签名） |
+| B2B | 发票信息随单、合同号门槛（`b2b.contract.required_above`）、对公转账凭银行流水幂等入账 |
+| 对外协议面 | A2A Agent Card（含目录扩展）、UTP Profile + Mandate（SD-JWT 选择性披露 + Key Binding JWT）、GB/Z 185 描述投影与工具清单、AIP/ACPs ACS 投影 |
+| 买家侧 | 店铺页、单品商品卡（HTML + JSON 协议）、卡页自助下单、买家查单、令牌下载 |
+| 商家后台 | 右侧栏仪表板 10 个视图，5s / 10s 自动刷新，窄栏横向导航 / 宽屏左侧分组导航，亮暗主题跟随宿主 |
+| 安全 | 发现 / 只读 / 写入 / 管理四层边界、分面限流、PII 加密落盘、金额整数分、幂等键、密钥只走 `env://` |
 
 ## 安装
 
@@ -30,158 +39,170 @@ node scripts/verify-merchant.mjs https://shop.example.com
 dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 ```
 
-无需构建、零运行时依赖（git 安装不跑 build，纯 JS 直装直用）。
+零运行时依赖、免构建（纯 JS 直装）。装完重启或刷新工作区，右侧栏会出现「商家后台」。
 
-## 一个仓库，四种用法
+## 快速开始：说三句话开店
 
-仓库根是 dsh 插件（开店营业）；`extensions/` 里是造店内核与各平台外壳，同一份内容按平台裁剪，不重复维护。
+1. 对 Agent 说：「帮我开店。店名云栖咖啡，卖耶加雪菲 98 块库存 20、手冲课 599 库存 8、冲煮 PDF 29 块数字商品。」
+2. Agent 调 `merchant_create` 生成完整档案并列出「我替你决定了什么」；确认后加 `save=true` 写入。
+3. 重启 dsh 进入营业模式。之后上新品直接说「再上一个冷萃 39 块库存 12」→ `merchant_add_item` 热生效，不用重启。
 
-| 用法 | 装什么 | 怎么装 |
-|---|---|---|
-| dsh 插件（营业） | 仓库根 `index.js` + `lib/` | `dsh plugin add github:qinjiangban/dsh-agent-business#<commit>` |
-| 技能（造店，WorkBuddy / dsh 通用） | `extensions/builder` | `npm run install:skill`（两端的 `skills/` 都装，覆盖前自动备份） |
-| MCP（造店工具，任意 AI 工具） | `extensions/mcp/server.mjs` | `npm run mcp`，在 WorkBuddy `mcp.json` 或豆包/Claude 自定义 MCP 里注册 |
-
-```
-extensions/
-├── builder/          造店内核唯一源：SKILL.md + references + templates + scripts
-├── mcp/server.mjs    MCP 工具：merchant_validate / merchant_score / merchant_compile
-└── install-skill.mjs 装到 ~/.dsh/skills 或 ~/.workbuddy/skills
-```
-
-MCP 工具与技能脚本共用 `extensions/builder/scripts/` 下的三个 Python 脚本（仅标准库，3.10+）。没有 Python 时 MCP 返回结构化降级提示，指向 `SKILL.md` 10.1 的人工核对路径——不编造脚本输出。
-
-## 快速开始
-
-**最快路径：让 Agent 开店，不用手写任何 JSON。**
-
-1. 装插件：`dsh plugin --profile desktop add github:qinjiangban/dsh-agent-business`
-2. 对 Agent 说：「帮我开店。店名 X，卖 A 98 块库存 20、B 599（服务）、C 29（数字商品）」
-   → Agent 调 `merchant_create`，生成完整档案并列出「我替你决定了什么」
-3. 确认后 `save=true` 写入，重启 dsh 即进入营业模式
-4. 上新品：直接说「再上一个 D 39 块库存 12」→ `merchant_add_item` 写入并热刷新，不用重启
-
-完整说明见 [docs/references/15-quickstart.md](docs/references/15-quickstart.md)。
-
-**需要精细控制时**（手写或改造档案）：
-
-1. 准备 `merchant.json`（按 `docs/references/01-merchant-state.md` 手写，或让 Agent 用 `merchant_create` 生成；不要用示例数据营业）。
-2. 放到 dsh 启动目录，或设置 `DSH_MERCHANT_FILE`。
-3. 启动 dsh，你的 Agent 即获得 35 个商家工具，可向外部用户/Agent 报价、建单、收款核验、交付。
-4. 发布 A2A 面：`node scripts/compile-runtime.mjs <你的 merchant.json> dist`，把 `dist/agent-card.json` 挂到 `/.well-known/agent-card.json`，`dist/utp-profile.json` 挂到 `/.well-known/utp`。
-
-## 公网部署（云端 dsh）
-
-插件端点挂在宿主 webServer 上，商家把宿主端口配成公网可达即可，**不需要另起服务**。
-
-上线前配两个环境变量（平台密钥管理，不进 merchant.json）：
-
-| 变量 | 用途 | 不配的后果 |
-|---|---|---|
-| `DSH_MERCHANT_API_KEY` | 买家/外部 Agent 下单（写入面） | 写接口 fail-closed（503），商品仍可浏览 |
-| `DSH_ADMIN_TOKEN` | 商家面板（管理面） | 公网访问 `/orders` 等被拒；本机不受影响 |
-
-权限分四层：发现面公开、读面公开、写面要 key、管理面要 token 或本机。限流按面分桶。详见 `docs/references/02-cloud-deploy.md` 的「鉴权与权限边界」。
+想自己控制字段：按 [商家档案](docs/references/01-merchant-state.md) 写 `merchant.json`，放到启动目录或设置 `DSH_MERCHANT_FILE`。完整引导见 [快速开始](docs/references/15-quickstart.md)。
 
 ## 商家后台（管理面板）
 
-安装后，应用**右侧栏**会出现「商家后台」标签（v0.2.0 起，桌面应用 0.2.2-rc.x 与 web 均可）：
+安装即出现在应用右侧栏「商家后台」：
 
-- **概览**：商家身份、能力档位、营业限额、merchant.json 与账本路径、校验警告；
-- **接入**：开店进度（档案/商品/收款/公网）+ 支付宝 AI 付开通引导与配置表单，保存即写入 `payments.rails`，无需手改 JSON；
-- **商品 / 订单 / 收银台 / 支付事件 / 退款 / 工单 / 交付**：账本实时视图，每 5 秒自动刷新；
-- **不再写入示例档案**：引导模式下只提示准备真实 `merchant.json`（用 `merchant_create` 生成或按文档手写），避免演示数据进入营业；
-- **重读档案**：修改 merchant.json 后热重载，无需重启。
+- **概览**：今日营收 / 今日订单 / 待处理 KPI（含较昨日对比）、近 7 天趋势、待办清单（待发货、退款待批、库存偏低、工单待回）、店铺健康与能力、技术信息；
+- **商品**：商品卡列表（库存进度、类型与交付方式）、上新表单、看卡页 / 复制卡片 JSON；
+- **订单**：状态筛选（全部 / 待付款 / 已付款 / 已完结）、卡内登记发货（单号 + 快递）、确认收货、取消；
+- **收款 / 退款 / 交付 / 工单**：收银台与支付回调、退款审批、交付记录、工单；
+- **流水**：按天分组的审计时间线（只增不改，不含买家隐私）；
+- **设置**：支付轨道、风控阈值、访问边界、档案与数据目录；
+- **接入**：四步上线进度（档案 → 商品 → 收款 → 公网）、支付宝 AI 付开通步骤与配置表单、上线检查；
+- 顶栏常驻「看店铺」「重读档案」；收款仍只有联调轨道时显示「完成接入」入口。
 
-面板数据来自插件自带的同源 HTTP API（`/dsh-agent-business-api/*`，宿主 `webServer` 服务）。营业动作（下单、支付核验、退款审批等）仍由 Agent 通过工具在会话中执行，后台负责「看」，Agent 负责「营业」。
+面板里的营业动作（下单、核验、退款出账）仍由 Agent 工具或管理 API 执行；退款出账照常走审批。面板随宿主主题切换亮 / 暗。
 
-> 面板 API 面向本机商家、同源访问；请勿把应用的 webServer 端口暴露到公网。
+## 买家侧：店铺页与商品卡
 
-### 开发环境与生产环境（隔离）
+| 端点 | 说明 |
+|---|---|
+| `GET /dsh-agent-business-api/storefront` | 店铺页：全部在售商品卡片墙 |
+| `GET /dsh-agent-business-api/cards/<item_id>.html` | 商品卡页（自包含 HTML，可 iframe 嵌入） |
+| `GET /dsh-agent-business-api/cards/<item_id>` | 商品卡 JSON（`dsh-product-card/1.0`） |
+| `GET /dsh-agent-business-api/cards/catalog.json` | 全部在售商品与下单令牌、交易指引 |
+| `POST /dsh-agent-business-api/cards/<item_id>/order` | 卡页下单（建单 + 收银台），凭卡页令牌 |
+| `GET /dsh-agent-business-api/cards/orders/<order_id>?token=` | 买家查单（订单令牌） |
+| `GET /dsh-agent-business-api/download?token=` | 数字商品下载（限时、限次、可撤销） |
 
-- **默认生产（prod）**：档案 `merchant.json`、账本 `.merchant-data/`；商家安装后即生产环境，不会看到开发者的演示数据与测试订单。
-- **开发（dev）**：档案 `merchant.dev.json`、账本 `.merchant-data-dev/`；两条路径互不相通，开发联调不会污染生产数据。
-- 开启方式（二选一）：插件配置 `env: dev`，或环境变量 `DSH_AGENT_BUSINESS_ENV=dev`；显式 `merchantFile` / `dataDir` 仍优先。
-- 后台标题会显示「开发环境」标记；生产环境只展示商家自己的档案与账本。
+## 对外 Agent 面（well-known 与回调）
 
-## 购物卡（买家侧，v0.3.0）
+| 端点 | 内容 |
+|---|---|
+| `/.well-known/agent-card.json` | A2A Agent Card；`extensions[]` 带目录扩展声明（身份码、凭证引用、交付凭证模板） |
+| `/.well-known/utp`（及 `utp-manifest.json`） | UTP Profile：六维模式、服务端点、六原语（含 `authorization` / `actions{mandate}`） |
+| `/.well-known/agent-description.json` | GB/Z 185.4 描述投影：功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录 |
+| `/.well-known/acs.json` | AIP/ACPs 能力描述（ACS）投影；`aic` 未取得身份码时为 `null` |
+| `POST /webhook/payments` | 支付回调双模式：支付宝异步通知验签 / 桥接器转发的已验签事件 |
+| `GET /healthz` | 探针与监控，只返回 `{ ok, mode }` |
 
-商家配置完 merchant.json 即可卖货：商品自动获得一张**购物卡**（网页 + JSON 协议），人类买家在浏览器里直接下单，AI 工作台里的 Agent 也能把卡片推荐到对话中。
+也可以离线编译后自行发布：
 
-- **店铺页** `GET /dsh-agent-business-api/storefront`：商家全部在售商品卡片墙，人类买家直达；商家后台头部「买家店铺页」一键打开；
-- **单品购物卡页** `GET /dsh-agent-business-api/cards/<item_id>.html`：自包含 HTML（可 iframe 嵌入任何页面），含商品、价格、库存、政策摘要、数量与规格选择、「立即购买」按钮；下单走 `POST /cards/<item_id>/order`（账本建单 + 收银台，支付链接由支付轨道给出）；
-- **卡片协议** `GET /dsh-agent-business-api/cards/<item_id>` 与 `GET /cards/catalog.json`：`dsh-product-card/1.0` 机器可读卡片，供 AI 工作台 / 外部 Agent 在对话中引用（商家后台「商品」视图可一键复制卡片 JSON）。
-
-三点定位：
-
-1. **轻产品、零托管**：卡片页与店铺页都由商家自己的 dsh 实例同源提供，插件不托管任何页面与数据；
-2. **卡片是展示层，账本是唯一数据源**：价格、库存、政策全部来自 merchant.json；下单仍走账本的幂等键与限额闸门；
-3. **不依赖任何平台**：卡片是自包含 HTML + JSON 协议，任何支持链接 / iframe / 网页的 AI 工作台都能挂载，商家随时可迁。
-
-> 卡片页支付当前为 dry_run 演示轨道（模拟支付链接）；真实轨道由商家支付桥接器注入（见 docs/references/03-payments-runtime.md）。
-
-## 智能体市场（可选上架，对话即可完成）
-
-店头部署到公网后，可上架到**智能体市场**（agentbus.top 开放目录），让买家在豆包等 AI 工作台里说「买双品牌鞋」就能发现你的店、在对话里直接出购物卡下单。上架下架**全部在 dsh 对话里完成**，无需上网站手动注册：
-
-- **对话指令**：直接对 Agent 说「把店铺上架到市场」→ 调用 `merchant_market_list`；「下架」→ `merchant_market_unlist`；改商品后想立即生效 → `merchant_market_sync`；「查一下市场状态」→ `merchant_market_status`；
-- **自动上架（可选）**：merchant.json 里配置：
-
-```json
-{
-  "market": {
-    "url": "https://你的市场地址",
-    "auto_list": true,
-    "storefront_url": "https://你的店铺公网地址",
-    "categories": ["品类标签"],
-    "contact": "商家联系邮箱（可选）"
-  }
-}
+```sh
+npm run compile -- <你的 merchant.json> dist
 ```
 
-`auto_list=true` 时启动即自动上架（失败仅告警，不阻塞营业）；`storefront_url` 缺省回退 `dsh.agent.public_base_url`；
-- **数据边界**：市场只收「店头 URL + 品类」索引并自行拉取商品卡快照；订单、账本、买家数据永不外发。下架凭本地保存的管理凭证（`manage_token`，写入数据目录 `market-state.json`），下架只移除市场索引，店头与账本不受影响；
-- **本地联调**：`node scripts/demo-market.mjs`（默认对 http://localhost:3000 市场 + http://localhost:3999 模拟店头走完整闭环）。
+产出 `agent-card.json`、`utp-profile.json`、`agent-description.json`、`acs.json`、`tools.json`、`endpoints.json`、`report.txt` 等。
 
-## UTP 面
+## UTP / GB/Z 185 / AIP：做到哪，怎么表述
 
-- **Profile**：`GET /.well-known/utp` 发布规范 Profile（`utp.version`、六维 `supported_mode_range`、`services`（rest/mcp/a2a）、`primitives`（含 `authorization` 与 `actions{mandate}`）、`roles`）；
-- **Mandate**：Pay 原语按 identity-authorization 章实现——三类 `vct`、`checkout_hash`/`transaction_id` 绑定、JWS Detached + ES256 + JCS，错误码 `MANDATE_*`；并已实现 SD-JWT 选择性披露（`_sd` / `_sd_alg`）与 Key Binding JWT（`kb-jwt`，含 `sd_hash` / `aud` / `nonce` / `iat` 校验）；
-- **标识**：`trade_context_id`（`utp-ctx-`）与 `transaction_id`（`utp-txn-`）两级；`defer_complete` + `complete_order` 对应 purchase 的 create → complete 两段式；
-- **表述纪律**：只能说「按 UTP 规范字段实现、未通过一致性验证」，不能说「符合 UTP 规范」或「通过 UTP 认证」。逐项差距见 `docs/references/12-utp-conformance.md`。
+- **UTP**：Profile 按规范字段输出；Mandate 支持三类 `vct`、`checkout_hash` / `transaction_id` 绑定、ES256 + JCS、SD-JWT 选择性披露（`_sd` / `_sd_alg`）与 Key Binding JWT（`sd_hash` / `aud` / `nonce` / `iat`）。**尚未通过 UTP 一致性验证**，对外只说「按规范字段实现」，不说「符合 / 通过认证」。
+- **GB/Z 185—2026**：按 185.2 / 185.3 / 185.4 / 185.5 / 185.7 做投影（身份码关联、描述、工具清单、发现扩展），全部从 `merchant.json` 投影、不改业务核心。不发放身份码、不验校验码、不宣称「通过 GB/Z 185 认证」。自检：`npm run selfcheck -- --url https://你的域名`（非官方评测）。
+- **AIP / ACPs**：只发布 ACS 投影；ATR 注册、CA 证书、mTLS 由 AIP 参考实现承接，插件不代劳，**不宣称已接入 AIP**。接入步骤见 [AIP/ACPs 接入指南](docs/references/19-aip-acps-integration.md)。
 
-## 商业扩展（2026-12-18）
+## 云端部署（24h 营业）与安全边界
 
-- **Mandate 选择性披露 + kb-jwt**：`lib/mandate-sd-jwt.js` 支持 SD-JWT（`_sd` / `_sd_alg=sha-256` / 披露串）与 Key Binding JWT（`sd_hash` / `aud` / `nonce` / `iat`）；`verifyMandateChain` 同时接受旧 detached 形态与 SD-JWT 形态，`requireKeyBinding` 可强制要求 KB；错误码 `MANDATE_DISCLOSURE_INVALID` / `MANDATE_KB_INVALID`；
-- **争议证据包**：`raise_dispute` 自动把 `evidence_refs` + `evidence_items` 规范化、算 `bundle_hash`、HMAC 签名，落盘 `dataDir/evidence/<bundle_id>.json`；管理面 `GET /dsh-agent-business-api/evidence/<bundle_id>` 读取并验签；审计带 `bundle_id` 与证据数（不含证据原文）；
-- **独立连接器**：`extensions/agentbus-connector/`（零依赖、无账本依赖）+ CLI：`npm run connector -- list --merchant merchant.json`；`lib/market.js` 只剩兼容门面；
-- **B2B**：`b2b.invoice`（发票请求，`create_order` 带 `invoice`）、`b2b.bank_transfer`（`bank_transfer` 轨道 + `confirm_bank_transfer` 凭银行流水号幂等入账）、`b2b.contract.required_above`（达门槛必须有 `contract_ref`）；
-- **物理履约**：`track_shipment` 追加物流时间线（`picked_up / in_transit / out_for_delivery / delivered / exception`，支持批量 `events`、`location`、`event_at`），按 `dsh.delivery.logistics.tracking_url_template` 生成 `tracking_url`；`confirm_receipt` 记录签收回执 `proof_of_delivery`（`signature_ref` / `received_by` / `received_at`）；
-- **AIP/ACPs 接入**：完整步骤见 `docs/references/19-aip-acps-integration.md`（ACS 发布 → ATR 注册 → EAB 证书 → 回填 AIC → mTLS → ADP/AIP）；插件仍**不**实现 AIP 交互协议，不宣称已接入。
+插件把所有 HTTP 端点注册到宿主 `webServer`；云端把宿主端口配成公网可达即可，**不需要独立服务**，账本与状态机只有一份。
 
-## GB/Z 185 国标对齐（投影层）
+| 面 | 路径 | 要求 | 限流 |
+|---|---|---|---|
+| 发现 | `/.well-known/*`、`/healthz` | 公开 | 240/min/IP |
+| 只读 | storefront、catalog.json、商品卡页 / JSON | 公开 | 120/min/IP |
+| 写入 | `POST /cards/<item_id>/order` | 卡页令牌（绑定商品、2 小时）+ 同 IP 同商品未支付上限；可选 `dsh.auth.require_agent_identity` | 20/min/IP |
+| 买家自查 | `/cards/orders/<id>?token=`、`/download` | 订单令牌 / 下载令牌 | 120/min/IP |
+| 管理 | `/overview` `/orders` `/refunds` `/refresh` `/setup` 等 | 本机直连免 token；经反代或公网必须 `DSH_ADMIN_TOKEN` | 60/min/IP |
 
-面向中国企业商家的国标适配，全部做成从 `merchant.json` 投影的适配层（`lib/gbz185.js`），**不改业务核心**：
+注意：nginx / Caddy 反向代理后 socket 地址恒为 `127.0.0.1`，插件把「本机 socket + 任意转发头（`X-Forwarded-For` 等）」视为公网请求——**反代部署必须配 `DSH_ADMIN_TOKEN`**，否则管理面返回 403。
 
-- **身份码（185.2/185.3）**：`dsh.identity` 支持 `code / issuer / issued_at / verification(unverified|pending|verified) / credential_ref(env://)`；只做关联与展示，不发放、不验校验码；
-- **智能体描述（185.4）**：`GET /.well-known/agent-description.json` —— 功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录（内容变了才升版）；
-- **工具清单（185.7）**：`npm run compile` 生成 `dist/tools.json`（按档位裁剪的营业工具，全量 40 个；名称、功能、入参 JSON Schema、幂等与审批边界）；
-- **AIP/ACPs 对接（P2）**：`GET /.well-known/acs.json` 输出 ACS 能力描述投影（`aic` 仅商家取得身份码后填写，插件不伪造）；ATR 注册 / CA 证书 / mTLS 由 AIP 参考实现负责；
-- **双向身份鉴别（可选）**：`dsh.auth.require_agent_identity` 开启后写接口要求 `X-Agent-Id`（+ 可选 `X-Agent-Credential`）；出站市场请求自动附身份头；审计带双方身份；
-- **自检**：`npm run selfcheck`（非官方评测，不构成认证；官方评测走"求索"体系）。
+环境变量（密钥只放平台密钥管理，不写进 `merchant.json`）：
 
-> 表述纪律：只能说「按 GB/Z 185 的类别做了投影」，不能说「通过 GB/Z 185 认证」。详见 `docs/references/17-gbz185-alignment.md`、`docs/references/18-china-compliance.md`。
+| 变量 | 作用 | 缺省 |
+|---|---|---|
+| `DSH_AGENT_BUSINESS_ENV` | `prod`（默认）/ `dev` 隔离 | `prod` |
+| `DSH_MERCHANT_FILE` | 商家档案路径 | prod：`merchant.json`；dev：`merchant.dev.json` |
+| `DSH_MERCHANT_DATA_DIR` | 账本与状态目录 | prod：`.merchant-data/`；dev：`.merchant-data-dev/` |
+| `DSH_WEBHOOK_SECRET` | 回调与下载令牌签名密钥 | 首次启动生成并落盘 |
+| `DSH_ADMIN_TOKEN` | 管理面口令（公网 / 反代必配） | 无 |
+| `DSH_MERCHANT_API_KEY` | 可选：写接口 Bearer key（`dsh.auth.api_key_ref` 引用，用于 ACS 安全声明与程序化写接口）；购物卡下单不依赖它 | 无 |
+
+> 支付宝密钥一律用 `env://` 引用（如在档案里写 `private_key_ref: "env://ALIPAY_PRIVATE_KEY"`），写明文会被校验器拒绝。真实打款由轨道方完成，插件不代持资金、不直接调支付 SDK。
+
+详细部署与 8 条上线 curl 见 [云端部署](docs/references/02-cloud-deploy.md) 与 [lightvela 云端部署](docs/references/14-lightvela-deploy.md)。
+
+## 工具一览
+
+营业模式注册 35 个核心工具（按 `capabilities.tools` 白名单与档位闸门；对外与信任工具始终注册）：
+
+| 组 | 工具 |
+|---|---|
+| 目录与报价 · 8 | `search_catalog` `get_product` `check_inventory` `check_availability` `calculate_quote` `request_quote` `counter_offer_quote` `bind_quote` |
+| 订单 · 4 | `create_order` `complete_order` `get_order` `cancel_order` |
+| 支付 · 4 | `create_checkout` `get_payment_status` `verify_payment_event` `confirm_bank_transfer` |
+| 交付 · 7 | `get_fulfillment_status` `deliver_digital_good` `redeem_download_token` `track_shipment` `notify_fulfillment` `confirm_receipt` `reject_receipt` |
+| 售后与争议 · 7 | `raise_dispute` `mediate_dispute` `arbitrate_dispute` `create_support_ticket` `request_refund` `issue_refund` `handoff_to_human` |
+| 对外与信任 · 5 | `get_agent_card` `get_utp_manifest` `get_agent_description` `get_agent_identity` `merchant_audit` |
+
+另有：
+
+- `merchant_add_item`：对话里上新品并热生效；
+- `merchant_market_list` / `_unlist` / `_sync` / `_status`：可选的目录上架工具（见下节）；
+- 引导模式（还没有 `merchant.json`）：`merchant_create`、`bootstrap_merchant`、`get_agent_identity`、`merchant_audit`。
+
+工具签名与入参契约见 [工具契约](docs/references/08-tool-contracts.md)；`npm run compile` 会生成按档位裁剪的 `dist/tools.json`。
+
+## 可选：上架到发现目录（不绑定）
+
+插件不依赖目录，但可以把自己登记到**任何兼容商家目录协议**的发现层：
+
+- 对话里说「上架」/「下架」/「同步」/「查市场状态」，或配置 `market.url` + `auto_list`；
+- 独立连接器 `extensions/agentbus-connector/`（零依赖、不引账本）可脱离 dsh 运行：`npm run connector -- list --merchant merchant.json --directory <目录地址>`；
+- 只外发「店头 URL + 品类 + 联系方式」与身份头；订单、账本、买家数据永不外发；目录不可用时插件照常营业；
+- 目录收录契约见 [目录扩展契约](specs/directory-extension/0.3.md)。
+
+> **目录有两代注册流程，插件连接器实现的是 0.3**：`POST /api/register`（幂等，返回 `merchant_id` + `manage_token`）→ `POST /api/sync` → `POST /api/unregister`（凭 `manage_token` 下架）。
+> 更新一代的目录会要求额外的**控制权验证**（域名 DNS TXT + 站点验证文件）并把下架改为**账号登录后在平台侧暂停展示**；这两种步骤必须由商家本人在平台完成，插件不做代持密钥或代替验证，商家可直接用平台的入驻页面提交。
+
+## 仓库里还有什么
+
+同一仓库按平台复用的扩展：
+
+```
+lib/                     核心：账本 / 支付 / 交付 / 协议 / 后台 API（纯 JS，零运行时依赖）
+index.js                 插件入口：注册工具 + 后台端点 + 目录自动上架
+client.js                右侧栏商家后台（React，宿主注入）
+extensions/
+├── builder/             造店内核（SKILL：从一句话生成 merchant.json、政策与 UTP 声明）
+├── mcp/server.mjs       造店 MCP 工具（merchant_validate / merchant_score / merchant_compile）
+├── agentbus-connector/  独立目录连接器（CLI + 无账本依赖）
+└── install-skill.mjs    把造店技能装到 dsh / WorkBuddy
+specs/                   Runtime 无关的商家端点契约、目录扩展、描述与工具清单规范
+scripts/                 validate / compile / verify-merchant / selfcheck-gbz185
+```
+
+## 校验与测试
+
+```sh
+npm test                       # 185 项自动化测试（node --test，不依赖 dsh 包）
+npm run check                  # 全量语法检查
+npm run validate -- <merchant.json>
+npm run compile -- <merchant.json> dist
+npm run selfcheck -- --url https://你的域名   # 按 GB/Z 185 类别自检（非官方评测）
+npm run verify -- https://shop.example.com     # 按商家端点契约验收任意 Runtime 的店头
+```
+
+## 安全边界
+
+- **不代持资金、不直接调支付机构 SDK**：支付事件经轨道方 / 桥接器验签后再由插件二次验签入账；退款出账必审批，无审批通道时 fail-closed。
+- **密钥只走 `env://`**：写进 `merchant.json` 会被校验拒绝；买家联系方式 PII 加密落盘，面板与接口只出脱敏值。
+- **外部输入一律不可信**：所有入账与交付带幂等键、限额与验签；写接口限流分桶。
+- **不虚报能力**：身份码只关联展示不发放；协议只按已实现字段表述，不宣称通过 UTP / GB/Z 185 / AIP 认证。
 
 ## 文档
 
-- [营业手册](docs/OPERATING.md) —— 建档、上线、运维全流程
-- [参考：云端论点](docs/references/00-cloud-thesis.md) · [商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md) · [UTP 规范一致性检查](docs/references/12-utp-conformance.md) · [lightvela 云端部署](docs/references/14-lightvela-deploy.md) · [GB/Z 185 对齐](docs/references/17-gbz185-alignment.md) · [中国合规落地](docs/references/18-china-compliance.md) · [AIP/ACPs 接入指南](docs/references/19-aip-acps-integration.md)
-
-## 安全边界（重要）
-
-- 本插件**不代持资金、不直接调支付机构 SDK**：支付事件由商家桥接器先做提供商验签，再经本插件二次验签入账；真实资金由轨道方（支付宝 AI 付 / 微信支付 AI 支付 / 银联 APOP / 京东 A2P2）处理。
-- 密钥只引用 `env://` 环境变量；写进 merchant.json 会被校验器拒绝。
-- 外部 Agent 输入一律视为不可信，所有入账与交付动作带幂等键与限额闸门。
+- [营业手册](docs/OPERATING.md) · [详细说明](docs/DETAIL.md)
+- 参考：[商家档案](docs/references/01-merchant-state.md) · [云端部署](docs/references/02-cloud-deploy.md) · [支付运行时](docs/references/03-payments-runtime.md) · [交付运行时](docs/references/04-fulfillment-runtime.md) · [A2A 互通](docs/references/05-a2a-interop.md) · [UTP 运行时](docs/references/06-utp-runtime.md) · [信任三元组](docs/references/07-trust-triplet.md) · [工具契约](docs/references/08-tool-contracts.md) · [UTP 一致性检查](docs/references/12-utp-conformance.md) · [lightvela 部署](docs/references/14-lightvela-deploy.md) · [快速开始](docs/references/15-quickstart.md) · [买家 Agent 路径](docs/references/16-buyer-agent.md) · [GB/Z 185 对齐](docs/references/17-gbz185-alignment.md) · [中国合规落地](docs/references/18-china-compliance.md) · [AIP/ACPs 接入](docs/references/19-aip-acps-integration.md)
+- 规范：`specs/merchant-endpoint-contract.md` · `specs/directory-extension/0.3.md` · `specs/tool-manifest/1.0.md`
 
 ## License
 

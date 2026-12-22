@@ -52,7 +52,7 @@ Agent 会调 `merchant_create`，返回一份**预览**：完整档案 + 一串�
 | 支付轨道 | `dry_run` 联调轨道：能跑通全流程，但**收不到真钱** | 见第 4 节 |
 | 限额 | 500 元/单、折扣 10%、退款超 50 元需人工 | 在 `limits` 里调 |
 | UTP 六维 | 一口价、直接决策、即时付款 | 你真有议价/账期能力再调，别虚报 |
-| 市场索引 | 填了公网地址就自动上架 agentbus.top | 不填就不上架 |
+| 目录上架（可选） | 若提供目录地址则自动上架；不配目录照常营业 | 删掉 `market` 块或设 `auto_list=false` |
 
 ## 4. 要真实收款：补三个环境变量
 
@@ -78,14 +78,24 @@ export ALIPAY_PUBLIC_KEY="$(cat 支付宝公钥.pem)"
 > 官方没有沙箱，必须真实签约环境联调。回调解调通过后把 `callback_verified` 改成 `true`。
 > 微信 / 银联 / 京东轨道目前只有声明，需要你自建支付桥接器。
 
-## 5. 上架市场：填一个公网地址
+## 5. 可选：上架到发现目录
+
+插件不依赖目录，不配 `market` 也能正常开店、收单、交付。需要额外曝光时再配：
 
 ```json
-"storefront_url": "https://shop.example.com"
+"market": {
+  "url": "https://<兼容 dsh-agent-directory 的目录地址>",
+  "auto_list": true,
+  "storefront_url": "https://shop.example.com"
+}
 ```
 
-填了之后插件会自动配好 `market.url = https://agentbus.top` 和 `auto_list = true`，店头公网可达就完成上架。
-也可以随时在对话里说「上架市场」/「下架市场」，不用改文件。
+`auto_list=true` 且店头公网可达时，启动即自动上架；也可以在对话里说「上架市场」/「下架市场」/「同步市场」/「查市场状态」。下架只移除目录索引，不影响店头、账本与买家订单。
+
+离线也可以用独立连接器（不启动 dsh）：`npm run connector -- list --merchant merchant.json --directory <目录地址>`。
+
+> **自动上架适用的是「注册即上架」型目录**（插件连接器实现的就是这一代：`register` 返回 `merchant_id` + `manage_token`）。
+> 有些目录要求额外的**控制权验证**（域名 DNS TXT + 站点验证文件）并把下架改为**账号登录后在平台侧暂停展示**——这两种步骤必须商家本人在目录平台完成，插件不代持密钥、不代替验证。对这类目录，直接用该目录的入驻页面提交即可，插件侧照常营业。
 
 ## 6. 上新品：不用改文件、不用重启
 
