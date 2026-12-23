@@ -4,7 +4,7 @@
   "type": "module",
   "description": "DSH智能体商务插件：让 dsh Agent 成为商家云 Agent。商家自持源数据（merchant.json + 账本），对外以购物卡（网页/对话卡片）卖给人类客户、以 A2A/UTP 协议卖给 Agent 客户，支持收款核验、数字交付与售后。",
   "license": "MIT",
-  "homepage": "https://agentbus.top",
+  "homepage": "https://ai.coolha.com",
   "repository": {
     "type": "git",
     "url": "https://github.com/qinjiangban/dsh-agent-business.git"
@@ -46,7 +46,7 @@
     "dsh": ">=0.2.2-rc.0 <0.3.0"
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check lib/env.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/constants.js && node --check lib/audit-log.js && node --check lib/pii.js && node --check lib/onboarding.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/backend.js && node --check lib/cards.js && node --check lib/mandate.js && node --check lib/mandate-sd-jwt.js && node --check lib/alipay.js && node --check lib/auth.js && node --check lib/ratelimit.js && node --check lib/gbz185.js && node --check lib/description-history.js && node --check lib/tool-catalog.js && node --check lib/evidence-bundle.js && node --check extensions/agentbus-connector/index.mjs && node --check extensions/agentbus-connector/cli.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/env.js && node --check lib/errors.js && node --check lib/money.js && node --check lib/schema.js && node --check lib/constants.js && node --check lib/audit-log.js && node --check lib/pii.js && node --check lib/onboarding.js && node --check lib/autonomy.js && node --check lib/payments.js && node --check lib/fulfillment.js && node --check lib/a2a.js && node --check lib/ledger.js && node --check lib/runtime.js && node --check lib/tools.js && node --check lib/backend.js && node --check lib/storefront-protocol.js && node --check lib/cards.js && node --check lib/mandate.js && node --check lib/mandate-sd-jwt.js && node --check lib/alipay.js && node --check lib/auth.js && node --check lib/ratelimit.js && node --check lib/gbz185.js && node --check lib/description-history.js && node --check lib/tool-catalog.js && node --check lib/evidence-bundle.js && node --check extensions/agentbus-connector/index.mjs && node --check extensions/agentbus-connector/cli.mjs && node --check extensions/bridge-alipay/index.mjs && node --check extensions/bridge-alipay/server.mjs && node --check deploy/standalone-server.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "validate": "node scripts/validate-merchant.mjs",
     "compile": "node scripts/compile-runtime.mjs",

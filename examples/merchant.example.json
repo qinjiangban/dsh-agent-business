@@ -214,7 +214,7 @@
   },
   "platforms": ["dsh", "web", "api"],
   "market": {
-    "url": "https://agentbus.top",
+    "url": "https://ai.coolha.com",
     "auto_list": false,
     "storefront_url": "https://shop.example.com",
     "categories": ["在线课程", "编程"],

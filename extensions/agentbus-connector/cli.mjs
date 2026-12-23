@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * agentbus connector CLI：不启动 dsh 也能完成「上架 / 下架 / 同步 / 查看」。
+ * agentbus connector CLI：不启动 dsh 也能完成「提交 / 验证 / 下架 / 同步 / 查看」。
  *
  * 用法：
- *   node extensions/agentbus-connector/cli.mjs list   --merchant merchant.json [--directory https://agentbus.top]
+ *   node extensions/agentbus-connector/cli.mjs list   --merchant merchant.json [--directory https://ai.coolha.com]
+ *   node extensions/agentbus-connector/cli.mjs verify --merchant merchant.json
  *   node extensions/agentbus-connector/cli.mjs unlist --merchant merchant.json
  *   node extensions/agentbus-connector/cli.mjs sync   --merchant merchant.json
  *   node extensions/agentbus-connector/cli.mjs status --data-dir ./data
@@ -14,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import {
   listOnMarket,
+  verifyListing,
   unlistFromMarket,
   syncToMarket,
   marketStatus,
@@ -45,9 +47,9 @@ const print = (v) => {
   else console.log(JSON.stringify(v, null, 2))
 }
 
-async function main() {
+  async function main() {
   if (!cmd || flags.help) {
-    print('用法：node extensions/agentbus-connector/cli.mjs <list|unlist|sync|status> --merchant <merchant.json> [--directory <url>] [--data-dir <dir>] [--json]')
+    print('用法：node extensions/agentbus-connector/cli.mjs <list|verify|unlist|sync|status> --merchant <merchant.json> [--directory <url>] [--data-dir <dir>] [--json]')
     process.exit(cmd ? 0 : 2)
   }
   const merchantFile = flags.merchant ? resolve(String(flags.merchant)) : null
@@ -99,10 +101,21 @@ async function main() {
         action: 'list',
         directory: marketUrl,
         merchant_id: result.merchant_id,
-        already_listed: result.already_listed ?? false,
+        review_status: result.review_status ?? result.state?.review_status ?? null,
+        listed: result.listed ?? result.state?.listed ?? false,
+        verification: result.verification ?? result.state?.verification ?? null,
         cards_indexed: result.cards_indexed ?? null,
+        next: result.next ?? null,
         state_file: join(dataDir, 'market-state.json'),
       })
+      return
+    }
+    if (cmd === 'verify') {
+      const status = marketStatus(dataDir)
+      const merchantId = String(flags['merchant-id'] ?? status.merchant_id ?? '')
+      const token = String(flags.token ?? status.verification?.token ?? '')
+      const result = await verifyListing({ marketUrl, merchantId, token, dataDir })
+      print({ ok: true, action: 'verify', directory: marketUrl, ...result })
       return
     }
     if (cmd === 'unlist') {
@@ -115,7 +128,7 @@ async function main() {
       print({ ok: result.ok !== false, action: 'sync', directory: marketUrl, ...result })
       return
     }
-    console.error(`未知命令：${cmd}（支持 list / unlist / sync / status）`)
+    console.error(`未知命令：${cmd}（支持 list / verify / unlist / sync / status）`)
     process.exit(2)
   } catch (err) {
     console.error(`失败：${err.message}${err.code ? `（${err.code}）` : ''}`)

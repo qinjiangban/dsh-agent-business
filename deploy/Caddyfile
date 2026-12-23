@@ -1,0 +1,22 @@
+{$DOMAIN} {
+  encode zstd gzip
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+
+  # 若启用了 --profile alipay，取消下面两行注释以把支付宝异步通知转到 bridge-alipay：
+  # handle /notify/alipay {
+  #   reverse_proxy bridge-alipay:3100
+  # }
+
+  reverse_proxy merchant:3000 {
+    # 明确透传客户端 IP 与协议：lib/auth.js 会据此判定为经反代请求，
+    # 强制要求管理面带 DSH_ADMIN_TOKEN（绝不会误判为本机免密直连）。
+    header_up X-Real-IP {remote_host}
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Forwarded-Proto {scheme}
+  }
+}

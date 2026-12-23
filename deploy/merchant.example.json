@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "merchant": {
+    "id": "my-shop",
+    "name": "我的智能体商店",
+    "legal_name": "填写你的营业执照全称",
+    "jurisdiction": "CN",
+    "intro": "一句话介绍你的商品或服务，买家 AI 会引用这段话。",
+    "currency": "CNY",
+    "timezone": "Asia/Shanghai",
+    "support": {
+      "hours": "每日 09:00-21:00",
+      "human_channel": "联系邮箱或客服方式",
+      "contact": "support@example.com"
+    }
+  },
+  "catalog": [
+    {
+      "item_id": "sample-sku",
+      "type": "physical",
+      "name": "示例商品（上线前请替换）",
+      "description": "在此填写商品说明",
+      "price": { "amount": "99.00", "currency": "CNY", "pricing_type": "fixed" },
+      "availability": { "source": "fixed", "stock": 10 },
+      "fulfillment": "shipment",
+      "terms_ref": "policy-refund",
+      "status": "active"
+    }
+  ],
+  "policies": [
+    {
+      "policy_id": "policy-refund",
+      "name": "退款政策",
+      "summary": "未交付前可申请退款；已交付按实际服务条款处理。",
+      "updated_at": "2026-12-23"
+    }
+  ],
+  "capabilities": {
+    "tier": "checkout_redirect",
+    "tools": [
+      "search_catalog",
+      "get_product",
+      "check_inventory",
+      "check_availability",
+      "calculate_quote",
+      "create_order",
+      "complete_order",
+      "get_order",
+      "cancel_order",
+      "create_checkout",
+      "get_payment_status",
+      "verify_payment_event",
+      "get_fulfillment_status",
+      "deliver_digital_good",
+      "track_shipment",
+      "notify_fulfillment",
+      "confirm_receipt",
+      "reject_receipt",
+      "create_support_ticket",
+      "raise_dispute",
+      "request_refund",
+      "issue_refund",
+      "handoff_to_human"
+    ]
+  },
+  "payments": {
+    "rails": [
+      {
+        "rail_id": "dryrun",
+        "kind": "dry_run",
+        "status": "connected",
+        "currencies": ["CNY"],
+        "checkout_mode": "payment_link"
+      }
+    ]
+  },
+  "limits": {
+    "max_order_amount": "500.00",
+    "max_discount_pct": 10,
+    "refund_requires_approval_above": "50.00",
+    "unpaid_order_ttl_minutes": 30,
+    "agent_refund_auto_approve_max": "0.00"
+  },
+  "dsh": {
+    "runtime": "cloud",
+    "agent": {
+      "public_base_url": "https://shop.example.com",
+      "service_endpoint": "https://shop.example.com"
+    },
+    "auth": {
+      "admin_token_ref": "env://DSH_ADMIN_TOKEN",
+      "api_key_ref": "env://DSH_MERCHANT_API_KEY"
+    },
+    "mcp": { "enabled": true },
+    "autonomy": {
+      "auto_refund_max": "0.00",
+      "notify_events": ["refund.requested", "delivery.rejected", "stock.low"]
+    },
+    "well_known": { "agent_card": true, "utp_manifest": true, "agent_description": true, "acs": true },
+    "webhooks": {
+      "payments": { "path": "/webhook/payments", "verify": "signed_webhook" }
+    },
+    "secrets": {
+      "webhook_secret": "env://DSH_WEBHOOK_SECRET"
+    },
+    "observability": { "health_path": "/healthz" }
+  }
+}

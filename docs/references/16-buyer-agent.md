@@ -24,7 +24,7 @@ POST 商家 /cards/{item_id}/order  → 建单 + 收银台 + 支付链接
 买家在豆包 / WorkBuddy 里加一个自定义连接器，指向某个发现目录的 MCP 端点：
 
 ```
-https://<目录地址>/api/mcp        # 例：https://agentbus.top/api/mcp
+https://<目录地址>/api/mcp        # 例：https://ai.coolha.com/api/mcp
 ```
 
 之后说「帮我找咖啡豆」，Agent 调 `search_merchants`，拿到商家列表和商品卡快照。

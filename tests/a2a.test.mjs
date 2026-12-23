@@ -63,9 +63,18 @@ test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {
   }
 
   const transports = p.utp.services.map((s) => s.transport)
-  // 只声明真实可达的传输：mcp 与 a2a 任务端点尚未实现，声明了就是虚报
-  assert.deepEqual(transports, ['rest'])
+  // 默认声明真实可达的 REST 面（内部 API + /utp 投影）；MCP 需显式开启 dsh.mcp.enabled 才对外声明
+  assert.deepEqual(transports, ['rest', 'rest'])
   assert.match(p.utp.services[0].endpoint, /\/dsh-agent-business-api$/)
+  assert.match(p.utp.services[1].endpoint, /\/utp$/)
+
+  const withMcp = normalizeMerchant({
+    ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')),
+    dsh: { ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')).dsh, mcp: { enabled: true } },
+  })
+  const pm = buildUtpProfile(withMcp)
+  assert.deepEqual(pm.utp.services.map((s) => s.transport), ['rest', 'rest', 'mcp'])
+  assert.match(pm.utp.services[2].endpoint, /\/mcp$/)
 
   for (const k of ['source', 'negotiate', 'purchase', 'pay', 'fulfill', 'resolve']) {
     assert.ok(p.utp.primitives[`utp.${k}`], `缺少 ${k}`)
@@ -104,6 +113,8 @@ test('端点清单：well-known 与回调路径', () => {
   assert.ok(paths.includes('/.well-known/utp'))
   assert.ok(paths.includes('/.well-known/utp-manifest.json'))
   assert.ok(paths.includes('/webhook/payments'))
+  assert.ok(paths.includes('/utp'))
+  assert.ok(paths.includes('/mcp'))
   assert.ok(paths.includes('/healthz'))
 })
 

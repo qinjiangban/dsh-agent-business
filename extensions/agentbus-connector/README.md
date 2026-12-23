@@ -11,7 +11,7 @@
 - **数据边界**：只外发「店头 URL + 品类 + 联系方式」+ 身份头（`X-Agent-Id` / `X-Agentbus-Id`），
   账本、订单、买家数据永不经过这里。
 
-## 目录契约（agentbus.top 或兼容实现）
+## 目录契约（ai.coolha.com 或兼容实现）
 
 | 方法 | 路径 | 请求体 | 说明 |
 |---|---|---|---|
@@ -27,7 +27,7 @@
 # 上架
 node extensions/agentbus-connector/cli.mjs list \
   --merchant /path/to/merchant.json \
-  --directory https://agentbus.top
+  --directory https://ai.coolha.com
 
 # 查看本地状态
 node extensions/agentbus-connector/cli.mjs status --data-dir /path/to/data

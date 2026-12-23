@@ -1,0 +1,82 @@
+# 一键部署：商家店头 + Caddy 自动 HTTPS（可选启用支付宝 AI 付桥接器）
+# 用法：
+#   cp deploy/.env.example deploy/.env
+#   cp deploy/merchant.example.json deploy/merchant.json
+#   docker compose -f deploy/docker-compose.yml up -d
+#   # 如需启用支付宝 AI 付发出端桥接器：
+#   docker compose -f deploy/docker-compose.yml --profile alipay up -d
+
+services:
+  merchant:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DSH_AGENT_BUSINESS_ENV: "prod"
+      DSH_MERCHANT_FILE: "/app/merchant.json"
+      DSH_MERCHANT_DATA_DIR: "/data"
+    volumes:
+      - ./merchant.json:/app/merchant.json:ro
+      - merchant-data:/data
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      merchant:
+        condition: service_healthy
+
+  bridge-alipay:
+    profiles: ["alipay"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    command: ["node", "extensions/bridge-alipay/server.mjs"]
+    env_file:
+      - .env
+    environment:
+      PORT: "3100"
+      DSH_MERCHANT_FILE: "/app/merchant.json"
+      DSH_WEBHOOK_URL: "http://merchant:3000/webhook/payments"
+    volumes:
+      - ./merchant.json:/app/merchant.json:ro
+    expose:
+      - "3100"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      merchant:
+        condition: service_healthy
+
+volumes:
+  merchant-data:
+  caddy-data:
+  caddy-config:

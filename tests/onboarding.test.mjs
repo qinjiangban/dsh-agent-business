@@ -124,16 +124,35 @@ test('开店：支付宝配置只接受 env:// 引用，不写密钥本身', () 
   assert.equal(validateMerchant(good.merchant).ok, true)
 })
 
-test('开店：填了公网地址就自动配好上架市场', () => {
-  const r = buildMerchantFromBrief({
+test('开店：默认不上架目录；显式要求才写 market 块', () => {
+  const off = buildMerchantFromBrief({
     shop_name: '云栖咖啡',
     items: [{ name: 'bean', price: 98 }],
     storefront_url: 'https://shop.example.com',
   })
-  assert.equal(r.ok, true)
-  assert.equal(r.merchant.market.url, 'https://agentbus.top')
-  assert.equal(r.merchant.market.auto_list, true)
-  assert.equal(r.merchant.market.storefront_url, 'https://shop.example.com')
+  assert.equal(off.ok, true)
+  assert.equal(off.merchant.market, undefined, '默认不应写 market 块（开店与上架是两件事）')
+  assert.ok(off.notes.some((n) => n.includes('默认不上架')))
+
+  const on = buildMerchantFromBrief({
+    shop_name: '云栖咖啡',
+    items: [{ name: 'bean', price: 98 }],
+    storefront_url: 'https://shop.example.com',
+    list_market: true,
+  })
+  assert.equal(on.ok, true)
+  assert.equal(on.merchant.market.url, 'https://ai.coolha.com')
+  assert.equal(on.merchant.market.auto_list, true)
+  assert.equal(on.merchant.market.storefront_url, 'https://shop.example.com')
+
+  const custom = buildMerchantFromBrief({
+    shop_name: '云栖咖啡',
+    items: [{ name: 'bean', price: 98 }],
+    storefront_url: 'https://shop.example.com',
+    list_market: true,
+    market_url: 'https://dir.example.com',
+  })
+  assert.equal(custom.merchant.market.url, 'https://dir.example.com')
 })
 
 test('开店：生成的档案写盘后能直接进营业模式并下单', () => {

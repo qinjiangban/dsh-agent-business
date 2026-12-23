@@ -146,7 +146,10 @@ if (!utp) {
 if (agentCard) {
   const list = Array.isArray(agentCard.extensions) ? agentCard.extensions : []
   const ext = list.find((e) => e && typeof e === 'object' && (
-    e.uri === DIRECTORY_EXTENSION_URI || e.uri === 'https://agentbus.top/specs/dsh-agent-directory/0.3'
+    e.uri === DIRECTORY_EXTENSION_URI ||
+    e.uri === 'https://ai.coolha.com/specs/dsh-agent-directory/0.3' ||
+    // 向后兼容旧店头
+    e.uri === 'https://agentbus.top/specs/dsh-agent-directory/0.3'
   ))
   if (!ext) {
     record('SHOULD', '目录扩展', false, 'Agent Card 未声明 directory-extension/0.3（身份与凭证字段将为空）')
