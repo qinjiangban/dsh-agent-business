@@ -1,7 +1,7 @@
 # 12 · UTP 规范一致性检查（dsh-agent-business）
 
 > 检查基准：`ut-protocol.com/specification/latest`，2026-07-29 / 2026-07-30（状态 drafting）。
-> 检查对象：本插件 v0.3.0（工具面 35 个 + 账本 + UTP Profile + Mandate + 证据包）。
+> 检查对象：本插件 v0.4.0（工具面 35 个 + 账本 + UTP Profile + `/utp` + `/mcp` + `/a2a` + Mandate + 证据包）。
 > 结论口径：**符合** / **部分符合** / **不符合** / **未实现**。只按规范原文判定，不按"意思差不多"判定。
 
 ## 0. 总体结论
@@ -42,6 +42,17 @@
 | 幂等冲突 | 同键不同内容返回 `TRANSPORT.IDEMPOTENCY_CONFLICT`，不再静默返回旧单 |
 | 传输诚实度 | `buildUtpRuntime.transport_status` 标明 rest/mcp/a2a 哪些真实现、哪些只是声明 |
 | 仍未做 | HAI 信封与 `suspend_id`、`/utp/{primitive}/{action}` REST 投影、MCP 端点；（2026-12-18 已补：SD-JWT 选择性披露 + kb-jwt、证据包 Evidence Bundle） |
+
+## 0.3 本轮 v0.4.0 增量（2026-12-24）
+
+| 项 | 结果 |
+|---|---|
+| `checkout_jwt` 商家签名校验 | `lib/mandate-sd-jwt.js` `verifyMandateChain` 在提供 `keys.merchantPublicKey` 时校验 `checkout_jwt` ES256 签名（失败返回 `MERCHANT_AUTHORIZATION_INVALID`）；`expected.requireMerchantSignature: true` 且缺失密钥/签名时返回 `MERCHANT_AUTHORIZATION_MISSING` |
+| `utp.mandate_keys` 与条件 Profile 声明 | `lib/schema.js` 校验 `utp.mandate_keys` 所有 `*_ref` 仅允许 `env://`；`lib/a2a.js` `buildUtpProfile` 在配置后条件输出 `utp.signing_keys` 与 `utp.mandates`，未配置时不虚报 |
+| `ActionResponse` 信封 + `hai` | `lib/storefront-protocol.js` `createUtpRestHandler` 在请求带 `x-utp-envelope: 1` 或 `Accept: application/utp+json` 时输出 `{ action, session_id, idempotency_key, primitive_state, execution_result, output, valid_next_actions, hai }`（审批挂起时填 `hai: { required: true, suspend_id, reason }`） |
+| A2A JSON-RPC 2.0 端点 | 新增 `lib/a2a-server.js` 并挂载 `POST /a2a`（`message/send` TextPart 商品检索 / DataPart 复用 `STOREFRONT_ACTIONS` 白名单与 fail-closed 鉴权、`tasks/get`、`tasks/cancel`、`agent/authenticatedExtendedCard`）；Agent Card 新增 `additionalInterfaces`（`JSONRPC` `/a2a`） |
+| 并发与维护 | 新增 `withFileLock` 原子锁文件包裹 `Ledger.save()`，并通过 `startMaintenanceTimer`（`.unref()`）定期执行 `sweepExpiredUnpaid()` |
+| 仍未做（明确声明） | 跨实现 Buyer Agent 端到端实测（本轮按要求跳过）；官方 UTP 一致性验证尚未开展，对外仍不得宣称"通过认证" |
 
 ## 1. 标识符
 

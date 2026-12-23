@@ -11,6 +11,7 @@
  * 完整营业手册见 docs/OPERATING.md，工具契约见 docs/references/08-tool-contracts.md。
  */
 import { createRuntime } from './lib/runtime.js'
+import { startMaintenanceTimer } from './lib/ledger.js'
 import { buildToolDefs } from './lib/tools.js'
 import { registerBackendApi } from './lib/backend.js'
 import { maybeAutoList } from './lib/market.js'
@@ -46,6 +47,13 @@ export function apply(ctx, config = {}) {
     })
   } else {
     registerBackendApi(ctx, runtime, { logger: ctx.logger })
+  }
+
+  // 后台定时清理超时未支付订单并释放库存（unref 不阻塞退出）
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => startMaintenanceTimer(runtime, { logger: ctx.logger }), 'dsh-agent-business: maintenance timer')
+  } else {
+    startMaintenanceTimer(runtime, { logger: ctx.logger })
   }
 
   // 可选：market.auto_list=true 时启动即上架市场（fire-and-forget，失败仅告警不阻塞营业）。

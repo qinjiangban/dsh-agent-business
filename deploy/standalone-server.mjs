@@ -14,8 +14,10 @@
  */
 import { createServer } from 'node:http'
 import { createRuntime } from '../lib/runtime.js'
+import { startMaintenanceTimer } from '../lib/ledger.js'
 import { registerBackendApi } from '../lib/backend.js'
 import { maybeAutoList } from '../lib/market.js'
+import { renderStandaloneAdminHtml } from './admin-page.mjs'
 
 const PORT = Number(process.env.PORT ?? 3000)
 const HOST = process.env.HOST ?? '0.0.0.0'
@@ -45,9 +47,17 @@ const ctx = {
 
 registerBackendApi(ctx, runtime, { logger: console })
 maybeAutoList(runtime, console)
+startMaintenanceTimer(runtime, { logger: console })
+const ADMIN_HTML = renderStandaloneAdminHtml()
 
 const server = createServer(async (req, res) => {
   const path = String(req.url ?? '/').split('?')[0]
+  if (req.method === 'GET' && (path === '/admin' || path === '/admin/')) {
+    const body = Buffer.from(ADMIN_HTML, 'utf8')
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' })
+    res.end(body)
+    return
+  }
   // 最长前缀匹配（确保 /dsh-agent-business-api、/.well-known、/webhook、/healthz、/mcp、/utp 精准命中）
   const matched = routes
     .filter((r) => path === r.path || path.startsWith(`${r.path}/`) || (r.path === '/.well-known' && path.startsWith('/.well-known/')))
@@ -72,5 +82,5 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(PORT, HOST, () => {
-  console.log(`[dsh-agent-business] storefront listening on http://${HOST}:${PORT} (mode=${runtime.mode})`)
+  console.log(`[dsh-agent-business] storefront listening on http://${HOST}:${PORT} (mode=${runtime.mode}, admin=/admin)`)
 })

@@ -2,7 +2,7 @@
 
 **把一家店装进你的 dsh Agent。** 商品与报价、下单与收款、交付与履约、退款与争议、对外协议面与商家后台，一个插件全部给到；档案、账本、密钥都留在商家自己的环境里。
 
-`DSH 插件` · `MIT` · `零运行时依赖` · `185 项自动化测试`
+`DSH 插件` · `MIT` · `零运行时依赖` · `221 项自动化测试` · `v0.4.0`
 
 ---
 
@@ -22,16 +22,16 @@ dsh（DeepSeek Harness）里的 Agent 能聊天、能调工具，但离「能营
 
 | 域 | 插件做什么 |
 |---|---|
-| 商品与报价 | 目录检索 / 商品详情 / 库存与可售量 / 报价；三级议价：询盘 → 还价 → 锁定条款（带有效期） |
-| 订单 | 幂等建单、`defer_complete` + `complete_order` 两段式确认交易边界、取消、超时释放库存 |
-| 收款 | 收银台、支付状态查询、回调验签入账；轨道 `dry_run`（联调）/ `alipay_aipay`（支付宝 AI 付）/ `bank_transfer`（对公转账）；大额退款与出账走审批闸门 |
+| 商品与报价 | 目录检索 / 商品详情 / 库存与可售量 / 报价（含多商品、优惠码、地区运费）；三级议价：询盘 → 还价 → 锁定条款（带有效期） |
+| 订单 | 幂等建单（兼容单品与多商品购物车 `items[]`）、`defer_complete` + `complete_order` 两段式确认交易边界、取消、超时释放库存 |
+| 收款 | 收银台、主动查单同步、回调验签入账、**原路退款桥接**（支付宝 `alipay.trade.refund` + `fastpay.refund.query` / 微信 v3 `/v3/refund/domestic/refunds`）；轨道 `dry_run`（联调）/ `alipay_aipay`（支付宝 AI 付，含 `payment_link` 网页跳付 + 桥接器）/ `wechat_aipay`（可选，微信支付 API v3 Native + 桥接器）/ `bank_transfer`（对公转账）；大额退款与出账走审批闸门 |
 | 交付 | 数字商品下载令牌（限时、限次、可撤销）；物流时间线、签收回执、买家拒收；权益开通与人工交付留痕 |
 | 售后与争议 | 工单、退款申请与出账、争议 `raise → mediate / arbitrate`；自动生成**证据包**（规范化条目 + `bundle_hash` + HMAC 签名） |
 | B2B | 发票信息随单、合同号门槛（`b2b.contract.required_above`）、对公转账凭银行流水幂等入账 |
-| 对外协议面 | A2A Agent Card（含目录扩展）、UTP Profile + Mandate（SD-JWT 选择性披露 + Key Binding JWT）、GB/Z 185 描述投影与工具清单、AIP/ACPs ACS 投影 |
-| 买家侧 | 店铺页、单品商品卡（HTML + JSON 协议）、卡页自助下单、买家查单、令牌下载 |
-| 商家后台 | 右侧栏仪表板 10 个视图，5s / 10s 自动刷新，窄栏横向导航 / 宽屏左侧分组导航，亮暗主题跟随宿主 |
-| 安全 | 发现 / 只读 / 写入 / 管理四层边界、分面限流、PII 加密落盘、金额整数分、幂等键、密钥只走 `env://` |
+| 对外协议面 | A2A Agent Card（含目录扩展）+ `POST /a2a` JSON-RPC 2.0、UTP Profile（条件输出 `signing_keys`/`mandates`）+ `ActionResponse` 信封 + Mandate（ES256 `checkout_jwt` 商家签名校验 / SD-JWT + Key Binding JWT）、GB/Z 185 描述投影与工具清单、AIP/ACPs ACS 投影 |
+| 买家侧 | 店铺页（含**多商品购物车合并下单**）、单品商品卡（含主图 `image_url`、规格联动计价、优惠码/地区运费、HTML + JSON 协议）、卡页自助下单、订单进度 HTML 页、买家自助申请退款（不自动出账）、令牌下载 |
+| 商家后台 | 右侧栏仪表板 6 个一级视图（含引导态表单快速开店、**本地主图上传**、**原路退款与查退款结果**、**营销与运费模板**、议价、物流更新、查单同步、争议与证据包验签）；独立部署提供 `GET /admin` Web 管理页 |
+| 安全 | 发现 / 只读 / 写入 / 管理四层边界、分面限流、PII 加密落盘、账本文件锁 `withFileLock`、后台定时释放超时未付单、金额整数分、幂等键、密钥只走 `env://` |
 
 ## 安装
 
@@ -51,18 +51,17 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 
 ## 商家后台（管理面板）
 
-安装即出现在应用右侧栏「商家后台」：
+安装即出现在应用右侧栏「商家后台」（6 个一级视图，合并重叠页并消除重复入口）：
 
-- **概览**：今日营收 / 今日订单 / 待处理 KPI（含较昨日对比）、近 7 天趋势、待办清单（待发货、退款待批、库存偏低、工单待回）、店铺健康与能力、技术信息；
-- **商品**：商品卡列表（库存进度、类型与交付方式）、上新表单、看卡页 / 复制卡片 JSON；
-- **订单**：状态筛选（全部 / 待付款 / 已付款 / 已完结）、卡内登记发货（单号 + 快递）、确认收货、取消；
-- **收款 / 退款 / 交付 / 工单**：收银台与支付回调、退款审批、交付记录、工单；
-- **流水**：按天分组的审计时间线（只增不改，不含买家隐私）；
-- **设置**：支付轨道、风控阈值、访问边界、档案与数据目录；
-- **接入**：四步上线进度（档案 → 商品 → 收款 → 公网）、支付宝 AI 付开通步骤与配置表单、上线检查；
-- 顶栏常驻「看店铺」「重读档案」；收款仍只有联调轨道时显示「完成接入」入口。
+- **概览**：未完成上线配置时只显示一条紧凑提示条（直达「配置」）；3 个核心 KPI（较昨日）、待处理事项（含待处理议价，点击精准跳到对应子视图/筛选）、近 7 天趋势、可折叠档案提醒；
+- **商品**：状态筛选（全部 / 在售 / 已下架）与搜索、商品卡列表（支持主图 `image_url` 缩略图与库存进度条）、上新与编辑（改价、补货/不限量、上下架、主图、数字文件地址）、卡页与 JSON 复制（就地反馈）；空态只保留一个主按钮；
+- **订单**（页内分段）：**订单**（状态筛选、支付宝/微信主动查单同步、登记发货、签发下载、B2B 对公转账登记入账、内联确认收货/取消）、**议价**（卖方还价与锁定条款）、**收款与回调**、**交付进度**（物流时间线与内联更新物流、签收回执与拒收告警）；
+- **售后**（页内分段）：**退款**（内联二次确认出账）、**争议**（证据包 HMAC 验签、调解与终局仲裁内联确认）、**工单**（填写处理说明并关闭）；
+- **流水**：分类筛选（全部 / 订单 / 资金 / 履约与售后 / 系统）+ 按天分组审计时间线；
+- **配置**（合并原「设置」与「接入」，页内分段）：顶部四步进度条；**收款**（轨道状态 + 支付宝 AI 付含 `return_url` / `bridge_url` 表单置顶 + 可折叠微信支付 API v3 Native 配置表单，开通步骤与材料默认折叠）、**风控与通知**（自动退款上限、未付款超时、库存展示、Webhook 与测试通知）、**协议与目录**（公网地址与 `/mcp` 声明、目录 0.5/0.3 入驻与控制权验证、端点清单含 `/a2a` 就地复制、只读系统/鉴权/国标身份信息默认折叠）；
+- 引导态支持直接填表快速开店并热切换进入 `live` 模式；独立部署（`deploy/standalone-server.mjs`）提供 `GET /admin` 管理页；顶栏只保留店铺状态与「看店铺」「重读档案」两个图标按钮。
 
-面板里的营业动作（下单、核验、退款出账）仍由 Agent 工具或管理 API 执行；退款出账照常走审批。面板随宿主主题切换亮 / 暗。
+面板随宿主主题切换亮 / 暗，所有写操作均由账本状态机与审批闸门把关。
 
 ## 买家侧：店铺页与商品卡
 
@@ -73,7 +72,9 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 | `GET /dsh-agent-business-api/cards/<item_id>` | 商品卡 JSON（`dsh-product-card/1.0`） |
 | `GET /dsh-agent-business-api/cards/catalog.json` | 全部在售商品与下单令牌、交易指引 |
 | `POST /dsh-agent-business-api/cards/<item_id>/order` | 卡页下单（建单 + 收银台），凭卡页令牌 |
-| `GET /dsh-agent-business-api/cards/orders/<order_id>?token=` | 买家查单（订单令牌） |
+| `GET /dsh-agent-business-api/cards/orders/<order_id>?token=` | 买家查单 JSON（订单令牌） |
+| `GET /dsh-agent-business-api/cards/orders/<order_id>.html?token=` | 买家订单进度页（HTML：物流/下载/售后/自助申请退款表单） |
+| `POST /dsh-agent-business-api/cards/orders/<order_id>/refund` | 买家自助申请退款（仅建申请进商家审批队列，绝不自动出账） |
 | `GET /dsh-agent-business-api/download?token=` | 数字商品下载（限时、限次、可撤销） |
 
 ## 对外 Agent 面（well-known 与回调）
@@ -84,7 +85,10 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 | `/.well-known/utp`（及 `utp-manifest.json`） | UTP Profile：六维模式、服务端点、六原语（含 `authorization` / `actions{mandate}`） |
 | `/.well-known/agent-description.json` | GB/Z 185.4 描述投影：功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录 |
 | `/.well-known/acs.json` | AIP/ACPs 能力描述（ACS）投影；`aic` 未取得身份码时为 `null` |
-| `POST /webhook/payments` | 支付回调双模式：支付宝异步通知验签 / 桥接器转发的已验签事件 |
+| `POST /a2a` | A2A JSON-RPC 2.0 端点（`message/send` TextPart 检索 / DataPart 复用白名单鉴权、`tasks/get`、`tasks/cancel`、`agent/authenticatedExtendedCard`） |
+| `POST /mcp` | 店头侧 MCP 端点（JSON-RPC 2.0，读公开、写须 Bearer `DSH_MERCHANT_API_KEY`，不暴露管理/出账动作） |
+| `GET|POST /utp/{primitive}/{action}` | UTP REST 投影与 `GET /utp` 索引（带 `x-utp-envelope: 1` 或 `Accept: application/utp+json` 返回 `ActionResponse` 信封与 `hai`） |
+| `POST /webhook/payments` | 支付回调三模式：支付宝异步通知验签 / 微信支付 API v3 验签解密 / 桥接器转发的已验签 JSON 事件 |
 | `GET /healthz` | 探针与监控，只返回 `{ ok, mode }` |
 
 也可以离线编译后自行发布：
@@ -126,7 +130,7 @@ npm run compile -- <你的 merchant.json> dist
 | `DSH_ADMIN_TOKEN` | 管理面口令（公网 / 反代必配） | 无 |
 | `DSH_MERCHANT_API_KEY` | 可选：写接口 Bearer key（`dsh.auth.api_key_ref` 引用，用于 ACS 安全声明与程序化写接口）；购物卡下单不依赖它 | 无 |
 
-> 支付宝密钥一律用 `env://` 引用（如在档案里写 `private_key_ref: "env://ALIPAY_PRIVATE_KEY"`），写明文会被校验器拒绝。真实打款由轨道方完成，插件不代持资金、不直接调支付 SDK。
+> 支付宝与微信支付密钥一律用 `env://` 引用（如在档案里写 `private_key_ref: "env://ALIPAY_PRIVATE_KEY"` 或 `apiv3_key_ref: "env://WECHAT_APIV3_KEY"`），写明文会被校验器拒绝。按 `aipay.alipay.com` 官方说明：`alipay.trade.page.pay` 同时覆盖 PC 与手机 H5 浏览器；Vibe Pay / Machine Pay / Token Pay 提供开放平台沙箱，但 Agent Pay 预下单与微信支付 v3 需使用已签约商户资质实测，且沙箱通过不代表具备正式上线条件。插件不代持资金、不引入支付 SDK。
 
 详细部署与 8 条上线 curl 见 [云端部署](docs/references/02-cloud-deploy.md) 与 [lightvela 云端部署](docs/references/14-lightvela-deploy.md)。
 
@@ -145,8 +149,8 @@ npm run compile -- <你的 merchant.json> dist
 
 另有：
 
-- `merchant_add_item`：对话里上新品并热生效；
-- `merchant_market_list` / `_unlist` / `_sync` / `_status`：可选的目录上架工具（见下节）；
+- `merchant_add_item` / `merchant_update_item`：对话里上新品与修改价格/库存/上下架，热生效；
+- `merchant_market_list` / `_verify` / `_unlist` / `_sync` / `_status`：可选的目录上架与控制权验证工具（见下节）；
 - 引导模式（还没有 `merchant.json`）：`merchant_create`、`bootstrap_merchant`、`get_agent_identity`、`merchant_audit`。
 
 工具签名与入参契约见 [工具契约](docs/references/08-tool-contracts.md)；`npm run compile` 会生成按档位裁剪的 `dist/tools.json`。
@@ -174,8 +178,11 @@ client.js                右侧栏商家后台（React，宿主注入）
 extensions/
 ├── builder/             造店内核（SKILL：从一句话生成 merchant.json、政策与 UTP 声明）
 ├── mcp/server.mjs       造店 MCP 工具（merchant_validate / merchant_score / merchant_compile）
-├── agentbus-connector/  独立目录连接器（CLI + 无账本依赖）
+├── agentbus-connector/  独立目录连接器（零依赖、兼容 0.5 控制权验证与 0.3 下架）
+├── bridge-alipay/       支付宝 AI 付发出端与回调中继桥接器（零依赖）
+├── bridge-wechat/       微信支付 API v3 Native 发出端与回调中继桥接器（零依赖，可选）
 └── install-skill.mjs    把造店技能装到 dsh / WorkBuddy
+deploy/                  一键云端部署（Docker Compose + Caddy 自动 HTTPS + standalone server + /admin）
 specs/                   Runtime 无关的商家端点契约、目录扩展、描述与工具清单规范
 scripts/                 validate / compile / verify-merchant / selfcheck-gbz185
 ```
@@ -183,7 +190,7 @@ scripts/                 validate / compile / verify-merchant / selfcheck-gbz185
 ## 校验与测试
 
 ```sh
-npm test                       # 185 项自动化测试（node --test，不依赖 dsh 包）
+npm test                       # 221 项自动化测试（node --test，不依赖 dsh 包）
 npm run check                  # 全量语法检查
 npm run validate -- <merchant.json>
 npm run compile -- <merchant.json> dist

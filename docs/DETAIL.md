@@ -17,7 +17,7 @@
 | 模式 | 触发条件 | 已注册工具 |
 |---|---|---|
 | 引导（bootstrap） | 找不到 `merchant.json` 或校验失败 | `merchant_create`、`bootstrap_merchant`、`get_agent_identity`、`merchant_audit` |
-| 营业（live） | `merchant.json` 校验通过 | 35 个核心工具（按 `capabilities.tools` 白名单与档位闸门）+ `merchant_add_item` + 4 个可选目录上架工具 |
+| 营业（live） | `merchant.json` 校验通过 | 35 个核心工具（按 `capabilities.tools` 白名单与档位闸门）+ `merchant_add_item` + `merchant_update_item` + 5 个可选目录上架/验证工具 |
 
 - **三档能力**：`guided_sales`（只导购报价）/ `checkout_redirect`（建单收款 + 交付）/ `full_transaction`（含退款出账等完整动作）。档位是工具注册上限，敏感动作在账本层还有第二道闸门。
 - **环境隔离**：默认 `prod`（`merchant.json` + `.merchant-data/`）；`env: dev` 或 `DSH_AGENT_BUSINESS_ENV=dev` 切到 `merchant.dev.json` + `.merchant-data-dev/`，演示数据不进生产。显式 `merchantFile` / `dataDir` 优先。
@@ -40,9 +40,9 @@
 ### 3.3 收款
 
 - 收银台 `create_checkout` 由支付轨道生成支付载荷；`get_payment_status` 查询；`verify_payment_event` 核验事件签名、金额与币种后幂等入账；
-- 轨道：`dry_run`（联调，不产生真钱）、`alipay_aipay`（支付宝 AI 付：prepay 签名、异步通知验签、查单）、`bank_transfer`（对公转账：收银台给收款账户与备注，`confirm_bank_transfer` 凭银行流水号幂等入账）；
-- `POST /webhook/payments` 双模式：支付宝 `form-urlencoded` 异步通知（验签后回纯文本 `success`）、桥接器转发的已验签 JSON 事件；
-- 支付宝真实收款资质与步骤见 `14-lightvela-deploy.md` / 后台「接入」页向导。
+- 轨道：`dry_run`（联调，不产生真钱）、`alipay_aipay`（支付宝 AI 付：`prepay` 签名、`buildPagePayUrl` 网页跳付链接 `payment_link`、异步通知验签、查单、**原路退款 `alipay.trade.refund` + 退款查询 `alipay.trade.fastpay.refund.query`**，可选 `bridge_url`）、`wechat_aipay`（可选，微信支付 API v3 Native：`lib/wechatpay.js` 签名请求、AES-256-GCM 通知解密、RSA 验签、主动查单、**原路退款 `/v3/refund/domestic/refunds` + 退款查询**，配套 `extensions/bridge-wechat`）、`bank_transfer`（对公转账：收银台给收款账户与备注，`confirm_bank_transfer` 凭银行流水号幂等入账）；
+- 原路退款严格遵循资金确认原则：支付宝仅 `fund_change=Y` 或查单 `refund_status=REFUND_SUCCESS`、微信仅 `status=SUCCESS` 才将账本置为 `refunded`，否则停留在 `pending_query` 等待查单确认；
+- 电商扩展：支持多商品购物车（`items[]` 与 `POST /cards/cart/order`）、优惠券（`promotions.coupons`，支持立减/折扣/门槛/上限/有效期/指定商品，与议价条款及手工折扣互斥）、运费模板（`shipping`，仅实物生效，支持包邮门槛与地区差异运费）、本地主图上传（`POST /catalog/upload-image` 魔数校验 + 700KB 上限，`GET /media/:filename` 二进制只读输出）；
 
 ### 3.4 交付
 
@@ -74,35 +74,37 @@
 | 端点 | 内容 | 说明 |
 |---|---|---|
 | `/.well-known/agent-card.json` | A2A Agent Card | `extensions[]` 声明目录扩展（身份码、验证状态、凭证引用、交付凭证模板、可选的 snapshots 字段） |
-| `/.well-known/utp`、`/.well-known/utp-manifest.json` | UTP Profile | 版本、六维 `supported_mode_range`、`services`（rest / mcp / a2a）、六原语（含 `authorization` 与 `actions{mandate}`）、`roles` |
+| `/.well-known/utp`、`/.well-known/utp-manifest.json` | UTP Profile | 版本、六维 `supported_mode_range`、`services`（rest / a2a / 可选 mcp）、六原语（含 `authorization` 与 `actions{mandate}`）、`roles`；配置 `utp.mandate_keys` 后条件输出 `signing_keys` 与 `mandates` |
+| `POST /a2a` | A2A JSON-RPC 2.0 | 支持 `message/send`（TextPart 商品检索 / DataPart 复用白名单鉴权）、`tasks/get`、`tasks/cancel`、`agent/authenticatedExtendedCard` |
+| `GET|POST /utp/{primitive}/{action}` | UTP REST 投影 | 带 `x-utp-envelope: 1` 或 `Accept: application/utp+json` 返回 `ActionResponse` 信封与 `hai` 字段 |
 | `/.well-known/agent-description.json` | GB/Z 185.4 描述投影 | 功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录（`dataDir/agent-description-state.json`） |
 | `/.well-known/acs.json` | AIP/ACPs ACS 投影 | 能力声明与端点；`aic` 仅在商家配置身份码后出现，插件不伪造 |
 | `POST /webhook/payments` | 支付回调 | 见 3.3 |
 | `GET /healthz` | 健康检查 | 只回 `{ ok, mode }`，不泄露 merchant_id / uptime |
 
-**UTP Mandate**（`lib/mandate-sd-jwt.js`）：三类 `vct`（checkout / payment / operation）、`checkout_hash = base64url(sha256(checkout_jwt))` 与 `transaction_id` 同值绑定、ES256 + JCS、SD-JWT 选择性披露（`_sd` / `_sd_alg=sha-256` / 披露串）、Key Binding JWT（`sd_hash` / `aud` / `nonce` / `iat`）；`verifyMandateChain` 同时支持旧 detached 与 SD-JWT 形态。错误码与规范同名（`MANDATE_*`）。
+**UTP Mandate**（`lib/mandate-sd-jwt.js`）：三类 `vct`（checkout / payment / operation）、`checkout_hash = base64url(sha256(checkout_jwt))` 与 `transaction_id` 同值绑定、ES256 + JCS、SD-JWT 选择性披露（`_sd` / `_sd_alg=sha-256` / 披露串）、Key Binding JWT（`sd_hash` / `aud` / `nonce` / `iat`）；当提供 `merchantPublicKey` 或启用 `requireMerchantSignature` 时校验 `checkout_jwt` 商家 ES256 签名（`MERCHANT_AUTHORIZATION_INVALID` / `MERCHANT_AUTHORIZATION_MISSING`）。错误码与规范同名（`MANDATE_*`）。
 
 **表述纪律**：UTP 未通过一致性验证；GB/Z 185 只做「按类别投影」，不发放身份码、不验校验码；AIP 只发布 ACS 投影。详见 `12-utp-conformance.md`、`17-gbz185-alignment.md`、`19-aip-acps-integration.md`。
 
 ### 3.8 买家侧（购物卡）
 
 - 店铺页 `/storefront`、商品卡页 `/cards/<item_id>.html`、商品卡 JSON `/cards/<item_id>`、目录快照 `/cards/catalog.json`（每张卡带 2 小时 `order_token` 与交易指引）；
-- 下单 `POST /cards/<item_id>/order`：校验卡页令牌 → 建单 + 收银台 → 返回支付链接；同一 IP 同一商品最多 3 笔未支付单；
-- 买家查单：`/cards/orders/<order_id>?token=`（只读摘要）；下载：`/download?token=`。
+- 下单 `POST /cards/<item_id>/order`：校验卡页令牌 → 建单 + 收银台（配置 `bridge_url` 时自动调用 `/prepay`）→ 返回支付宝 `payment_link` / 微信 `code_url` / 对公转账信息；支持主图 `image_url`、规格联动计价、发票与合同号输入；同一 IP 同一商品最多 3 笔未支付单；
+- 买家查单：`/cards/orders/<order_id>?token=`（只读 JSON）与 `/cards/orders/<order_id>.html?token=`（人类可读进度页）；自助退款：`POST /cards/orders/<order_id>/refund`（仅建申请进审批队列，不自动出账）；下载：`/download?token=`。
 
 ### 3.9 商家后台（`client.js`）
 
 - 右侧栏 tab「商家后台」，React 组件注入，无外部依赖；数据来自同源 `/dsh-agent-business-api/*`；
-- 10 个视图：概览、商品、订单、收款、退款、交付、工单、流水、设置、接入；
+- 6 个一级视图 + 页内分段切换（无重复入口、无原生阻塞弹窗）：概览（含待处理议价）、商品（主图/筛选/搜索/编辑）、订单（订单 + 主动查单同步 / 议价 / 收款与回调 / 交付进度 + 在线更新物流）、售后（退款 / 争议 / 工单）、流水（按类筛选）、配置（合并原设置与接入：收款含支付宝 `return_url`/`bridge_url` 与可选微信支付 v3 表单 / 风控与通知 / 协议与目录含 `/a2a`）；引导态支持表单快速开店（`POST /setup/create`）；独立部署额外提供 `GET /admin` 管理页；
 - 响应式：容器 < 860px 用横向滚动标签条 + 单列卡片；≥ 860px 自动切换左侧分组导航 + 内容区；
 - 主题：中性色与状态色走宿主 `--dsw-alias-*` 令牌（亮 / 暗自动），品牌强调色固定为 `#c25708`；
-- 概览每 5 秒、列表每 10 秒刷新；「重读档案」热重载 `merchant.json`；「接入」页可保存支付宝轨道配置并写入档案。
+- 概览每 5 秒、当前可见分段每 10 秒按需刷新；「重读档案」热重载 `merchant.json`；设置与支付轨道保存后均原子写盘并热刷新，复制与成功提示就地/浮动展示不推挤页面。
 
 ### 3.10 审计与隐私
 
 - 审计流只增不改（`dataDir/audit/YYYY-MM-DD.jsonl`），每条带 `merchant_id` / `merchant_agent_id`，订单动作带 `counterparty.{national_agent_id, agentbus_id}`；不含姓名与联系方式原文；
 - 买家 `name` / `contact` 用商家密钥派生的 AES-256-GCM 加密落盘；后台订单视图只展示脱敏值；
-- 保留期清理：启动时按 `audit.retention_days` 清理终态订单及关联记录。
+- 账本落盘使用原子锁文件 `withFileLock`（15s 陈旧锁回收），并由后台 `startMaintenanceTimer`（`.unref()`）定期调用 `sweepExpiredUnpaid()` 释放超时未支付订单；
 
 ## 4. 公网与安全
 
@@ -124,7 +126,10 @@
 |---|---|
 | `extensions/builder/` | 造店内核（SKILL.md + references + Python 标准库脚本），从一句话生成 `merchant.json`、政策、UTP 声明 |
 | `extensions/mcp/server.mjs` | 造店 MCP（stdio JSON-RPC）：`merchant_validate` / `merchant_score` / `merchant_compile` |
-| `extensions/agentbus-connector/` | 独立目录连接器（零依赖、无账本依赖）：`list / unlist / sync / status`，可脱离 dsh 运行 |
+| `extensions/agentbus-connector/` | 独立目录连接器（零依赖、无账本依赖）：`list / verify / unlist / sync / status`，兼容 0.5 与 0.3 目录契约 |
+| `extensions/bridge-alipay/` | 支付宝 AI 付发出端与异步通知中继桥接器（零依赖） |
+| `extensions/bridge-wechat/` | 微信支付 API v3 Native 发出端与异步通知中继桥接器（零依赖，可选） |
+| `deploy/` | Docker Compose + Caddy 自动 HTTPS 一键部署、`standalone-server.mjs` 与 `admin-page.mjs`（`GET /admin`） |
 | `scripts/validate-merchant.mjs` | 校验档案 |
 | `scripts/compile-runtime.mjs` | 生成 `agent-card.json`、`utp-profile.json`、`agent-description.json`、`acs.json`、`tools.json`、`endpoints.json`、`report.txt` |
 | `scripts/verify-merchant.mjs` | 按 `specs/merchant-endpoint-contract.md` 验收任意 Runtime 的店头，输出 PASS / PARTIAL / FAIL |
@@ -136,18 +141,18 @@
 index.js                 主机端入口：注册工具 + 后台端点 + 目录自动上架
 client.js                商家后台（右侧栏 React 面板）
 cordis.patch.yml         dsh 组合包补丁
-lib/                     纯 JS 核心（26 个模块，零运行时依赖）
+lib/                     纯 JS 核心（28 个模块，零运行时依赖）
 docs/                    营业手册与 16 篇运行期参考
 specs/                   Runtime 无关契约（端点 / 目录扩展 / 描述 / 工具清单）
-extensions/              造店内核、造店 MCP、独立目录连接器
+extensions/              造店内核、造店 MCP、独立目录连接器、支付宝/微信桥接器
 scripts/                 校验 / 编译 / 验收 / 自检
-tests/                   node --test 回归（185 项）
+tests/                   node --test 回归（221 项）
 ```
 
 ## 7. 测试与校验
 
 ```sh
-npm test                                        # 185 项
+npm test                                        # 221 项
 npm run check                                   # 全量语法检查
 npm run validate -- examples/merchant.example.json
 npm run compile -- examples/merchant.example.json dist

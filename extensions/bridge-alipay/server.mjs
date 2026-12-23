@@ -100,7 +100,7 @@ const server = createServer(async (req, res) => {
       return sendText(res, out.httpStatus, out.body)
     }
 
-    if (req.method === 'POST' && (path === '/prepay' || path === '/query')) {
+    if (req.method === 'POST' && (path === '/prepay' || path === '/query' || path === '/refund' || path === '/refund/query')) {
       if (!BRIDGE_TOKEN) {
         return sendJson(res, 503, { ok: false, code: 'BRIDGE_TOKEN_NOT_CONFIGURED', message: '请设置 DSH_BRIDGE_TOKEN' })
       }
@@ -116,6 +116,24 @@ const server = createServer(async (req, res) => {
       }
       if (path === '/prepay') {
         const out = await bridge.prepay({ order: body.order, checkout: body.checkout })
+        return sendJson(res, out.ok ? 200 : 502, out)
+      }
+      if (path === '/refund') {
+        const out = await bridge.refund({
+          checkoutId: body.checkout_id ?? body.checkoutId ?? null,
+          tradeNo: body.trade_no ?? body.tradeNo ?? null,
+          refundAmount: body.refund_amount ?? body.refundAmount,
+          outRequestNo: body.out_request_no ?? body.outRequestNo,
+          refundReason: body.refund_reason ?? body.refundReason ?? null,
+        })
+        return sendJson(res, out.ok ? 200 : 502, out)
+      }
+      if (path === '/refund/query') {
+        const out = await bridge.queryRefundStatus({
+          checkoutId: body.checkout_id ?? body.checkoutId ?? null,
+          tradeNo: body.trade_no ?? body.tradeNo ?? null,
+          outRequestNo: body.out_request_no ?? body.outRequestNo,
+        })
         return sendJson(res, out.ok ? 200 : 502, out)
       }
       const out = await bridge.queryAndRelay({

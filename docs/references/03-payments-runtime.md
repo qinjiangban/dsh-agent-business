@@ -44,10 +44,22 @@
 ```
 
 - 密钥只接受 `env://`，写成明文会被校验器报错；
-- `create_checkout` 会生成**已签名的 prepay 请求**（`kind_payload.prepay_request`），桥接器 POST 到网关即可拿 `prepay_id`；
+- `create_checkout` 会生成**已签名的 prepay 请求**（`kind_payload.prepay_request`）及可直接跳转的**支付宝网页支付链接** `kind_payload.payment_link`（`buildPagePayUrl`，`alipay.trade.page.pay`）；可选配置 `return_url`、`bridge_url` 与 `bridge_token_ref`（配置 `bridge_url` 时购物卡下单自动调 `/prepay`）；
 - 异步通知先由 `lib/alipay.js` 的 `verifyNotify()` 用支付宝公钥做 RSA2 验签，再 `notifyToEvent()` 归一化成内部事件，最后调 `verify_payment_event` 入账；
-- 主动查单用 `queryTrade()`，只作为兜底，不作为最终到账依据；
-- 官方明确**不支持沙箱**，且需签约「智能体代理支付」+ APP 支付；`agent_id` 要找支付宝 BD 做 KYA 申请后下发，`agent.pay` 加签属于智能体平台职责。
+- 主动查单用 `queryTrade()`（后台订单列表提供「查单同步」按钮），只作为兜底，不作为最终到账依据；
+- **原路退款**：`lib/alipay.js` 已实现 `buildRefundRequest` / `requestRefund`（`alipay.trade.refund`）与 `queryRefund`（`alipay.trade.fastpay.refund.query`），并在 `extensions/bridge-alipay` 暴露 `POST /refund` 与 `POST /refund/query`。按官方契约，`code=10000` 仅代表受理成功，**只有 `fund_change=Y` 或查单 `refund_status=REFUND_SUCCESS`** 才判定退款结清并将账本标记 `refunded`；重试同一笔退款必须复用同一个 `out_request_no`（插件固定为 `refund_id`）；
+- **官方口径修正（核对自 `aipay.alipay.com`）**：
+  - `alipay.trade.page.pay`（`product_code: FAST_INSTANT_TRADE_PAY`）是 AI 网页应用收款唯一默认下单接口，**同时覆盖 PC 与手机 H5 浏览器**，不需要切用 `alipay.trade.wap.pay`；
+  - Vibe Pay / Machine Pay / Token Pay 可使用开放平台沙箱（<https://open.alipay.com/develop/sandbox/app>）做基础接口联调，但**沙箱通过不代表具备正式上线条件**；Agent Pay（`alipay.trade.order.prepay`）仍需签约环境实测，`agent.pay` 加签属于智能体平台职责。
+
+## 微信支付 API v3 Native（可选轨道，`wechat_aipay`）
+
+- 零依赖适配器：`lib/wechatpay.js`（`buildAuthorization`、`buildNativePayRequest` 整数分金额、`requestNativePay`、`queryOrder`、`verifyNotifySignature` RSA-SHA256、`decryptResource` AEAD_AES_256_GCM、`notifyToEvent`、**`buildRefundRequest` / `requestRefund` / `queryRefund`**）；
+- 可选桥接器：`extensions/bridge-wechat/`（`POST /prepay`、`POST /query`、`POST /refund`、`POST /refund/query`、`POST /notify/wechat`，配 `.env.example` 与 `README.md`）；
+- `POST /webhook/payments` 已支持微信支付 v3 JSON 直连回调：验证 `Wechatpay-Signature`、AES-256-GCM 解密 `resource`、核对 `mchid`/`appid` 后幂等入账；
+- 必填 `env://` 引用：`private_key_ref`（商户私钥 PEM）、`apiv3_key_ref`（32 字节 APIv3 密钥）、`platform_cert_ref`（平台证书/公钥 PEM）；明文一律被校验器拒绝；
+- 后台「配置 → 收款」中微信支付表单默认折叠（作为支付宝 AI 付之外的可选轨道）；
+- **微信支付无公开沙箱**，真实收款须商户签约开通 Native 支付并使用小额真实订单实测回调验签与解密。
 
 ### 商家接入（后台向导）
 

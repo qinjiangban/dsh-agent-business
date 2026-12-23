@@ -4,7 +4,17 @@ import { autonomyConfig, canAutoIssueRefund, notifyMerchant, NOTIFY_EVENTS } fro
 import { validateMerchant } from '../lib/schema.js'
 
 const base = {
-  merchant: { id: 'shop-x', name: '演示店' },
+  merchant: { id: 'shop-x', name: '演示店', currency: 'CNY', timezone: 'Asia/Shanghai' },
+  catalog: [
+    {
+      item_id: 'sku-1',
+      name: '示例商品',
+      price: { amount: '10.00', currency: 'CNY' },
+      availability: { source: 'fixed', stock: 10 },
+    },
+  ],
+  capabilities: { tier: 'checkout_redirect' },
+  payments: { rails: [{ rail_id: 'dry', kind: 'dry_run', status: 'connected' }] },
   limits: { refund_requires_approval_above: '50.00' },
   dsh: { autonomy: {} },
 }

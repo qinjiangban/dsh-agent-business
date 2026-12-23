@@ -17,6 +17,8 @@ test('Agent Card：结构完整、技能来自目录', () => {
   assert.equal(card.skills.length, 2)
   assert.equal(card.skills[0].id, 'demo-ebook')
   assert.equal(card.legal.ai_disclosure, true)
+  assert.ok(Array.isArray(card.additionalInterfaces))
+  assert.ok(card.additionalInterfaces.some((i) => i.transport === 'JSONRPC' && /\/a2a$/.test(i.url)))
 })
 
 test('Agent Card 扩展段：目录索引声明（dsh-agent-directory/0.3）', () => {
@@ -63,18 +65,19 @@ test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {
   }
 
   const transports = p.utp.services.map((s) => s.transport)
-  // 默认声明真实可达的 REST 面（内部 API + /utp 投影）；MCP 需显式开启 dsh.mcp.enabled 才对外声明
-  assert.deepEqual(transports, ['rest', 'rest'])
+  // 默认声明真实可达的 REST 面（内部 API + /utp 投影）+ A2A JSON-RPC；MCP 需显式开启 dsh.mcp.enabled 才对外声明
+  assert.deepEqual(transports, ['rest', 'rest', 'a2a'])
   assert.match(p.utp.services[0].endpoint, /\/dsh-agent-business-api$/)
   assert.match(p.utp.services[1].endpoint, /\/utp$/)
+  assert.match(p.utp.services[2].endpoint, /\/a2a$/)
 
   const withMcp = normalizeMerchant({
     ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')),
     dsh: { ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')).dsh, mcp: { enabled: true } },
   })
   const pm = buildUtpProfile(withMcp)
-  assert.deepEqual(pm.utp.services.map((s) => s.transport), ['rest', 'rest', 'mcp'])
-  assert.match(pm.utp.services[2].endpoint, /\/mcp$/)
+  assert.deepEqual(pm.utp.services.map((s) => s.transport), ['rest', 'rest', 'a2a', 'mcp'])
+  assert.match(pm.utp.services[3].endpoint, /\/mcp$/)
 
   for (const k of ['source', 'negotiate', 'purchase', 'pay', 'fulfill', 'resolve']) {
     assert.ok(p.utp.primitives[`utp.${k}`], `缺少 ${k}`)
@@ -87,6 +90,23 @@ test('UTP Profile：规范字段、六维 Mode 与传输配置', () => {
   assert.equal(p.utp.primitives['utp.purchase'][0].actions.complete.mandate, 'checkout')
   assert.equal(p.utp.roles.seller.primitives.length, 6)
   assert.equal(p.signing_keys, undefined)
+
+  // 配置 utp.mandate_keys 后条件输出 signing_keys 与 mandates
+  const withKeys = normalizeMerchant({
+    ...JSON.parse(readFileSync(join(here, 'fixtures', 'merchant.dryrun.json'), 'utf8')),
+    utp: {
+      enabled: true,
+      mandate_keys: {
+        kid: 'mch-key-1',
+        merchant_public_key_ref: 'env://UTP_MERCHANT_PUB',
+        user_public_key_ref: 'env://UTP_USER_PUB',
+      },
+    },
+  })
+  const pk = buildUtpProfile(withKeys)
+  assert.ok(Array.isArray(pk.utp.signing_keys))
+  assert.equal(pk.utp.signing_keys[0].kid, 'mch-key-1')
+  assert.ok(pk.utp.mandates)
 })
 
 test('UTP 运行时视图：六原语全部映射到工具', () => {

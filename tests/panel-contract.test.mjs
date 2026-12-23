@@ -56,13 +56,35 @@ test('面板调用的管理端点都存在（不返回 NOT_FOUND）', async () =
       ['GET', '/refunds'],
       ['GET', '/tickets'],
       ['GET', '/deliveries'],
+      ['GET', '/disputes'],
       ['GET', '/audit'],
       ['GET', '/settings'],
+      ['GET', '/setup'],
+      ['GET', '/market'],
       ['POST', '/refresh'],
       ['POST', '/catalog/items', { name: 'panel item', price: '9.9' }],
+      ['PATCH', '/catalog/items/demo-ebook', { price: '29.00', status: 'active' }],
       ['POST', `/orders/${oid}/ship`, { tracking_no: 'SF1', carrier: '顺丰' }],
       ['POST', `/orders/${oid}/confirm`],
+      ['POST', `/orders/${oid}/confirm-bank-transfer`, { bank_ref: 'BR-1' }],
+      ['POST', `/orders/${oid}/deliver-digital`],
       ['POST', `/refunds/${refund.refund.refund_id}/issue`],
+      ['POST', `/refunds/${refund.refund.refund_id}/sync-refund`, {}],
+      ['POST', '/catalog/upload-image', {}],
+      ['POST', '/disputes/dsp_missing/mediate', { resolution: 'x' }],
+      ['POST', '/disputes/dsp_missing/arbitrate', { ruling: 'seller' }],
+      ['POST', '/tickets/tk_missing/close', { resolution: 'x' }],
+      ['POST', '/settings', { mcp_enabled: true }],
+      ['POST', '/settings/test-notify'],
+      ['POST', '/market/list', {}],
+      ['POST', '/market/verify', {}],
+      ['POST', '/market/sync', {}],
+      ['POST', '/market/unlist', {}],
+      ['POST', '/setup/create', {}],
+      ['GET', '/quotes'],
+      ['POST', '/quotes/q_missing/counter', { price: '10.00' }],
+      ['POST', '/quotes/q_missing/bind', {}],
+      ['POST', `/orders/${oid}/sync-payment`, {}],
       ['GET', '/cards/demo-ebook'],
       ['GET', '/cards/catalog.json'],
     ]
@@ -76,10 +98,10 @@ test('面板调用的管理端点都存在（不返回 NOT_FOUND）', async () =
   }
 })
 
-test('面板 tab 定义完整：每个 tab 都有标签与渲染分支', () => {
+test('面板 tab 与交互约束完整：6 个一级视图 + 二级分段 + 无重复入口/原生弹窗', () => {
   const src = readFileSync(join(here, '..', 'client.js'), 'utf8')
 
-  // 收集 TAB_GROUPS 里声明的所有 tab id
+  // 收集 TAB_GROUPS 里声明的所有一级 tab id
   const groups = []
   const groupRe = /tabs:\s*\[([^\]]+)\]/g
   let m
@@ -89,11 +111,21 @@ test('面板 tab 定义完整：每个 tab 都有标签与渲染分支', () => {
       if (id) groups.push(id)
     }
   }
-  assert.ok(groups.length >= 8, `tab 数量异常：${groups.join(',')}`)
+  assert.deepEqual(groups, ['overview', 'catalog', 'orders', 'aftersales', 'audit', 'settings'])
 
   for (const id of groups) {
     assert.ok(src.includes(`${id}: "`), `tab ${id} 缺少中文标签`)
-    if (id === 'overview' || id === 'settings') continue // 这两个走独立分支
+    assert.ok(src.includes(`NAV_ICON`) && src.includes(`${id}: "`), `tab ${id} 缺少图标`)
+    if (id === 'settings') continue // settings 走 renderView 兜底分支
     assert.ok(src.includes(`view === "${id}"`), `tab ${id} 没有渲染分支`)
   }
+
+  // 二级分段视图完整
+  for (const sub of ['quotes', 'payments', 'deliveries', 'refunds', 'disputes', 'tickets', 'payment', 'autonomy', 'commerce', 'protocol']) {
+    assert.ok(src.includes(`id: "${sub}"`), `缺少二级分段 ${sub}`)
+  }
+
+  // UX 约束：无阻塞式原生 window.confirm，无顶栏重复「完成接入」入口
+  assert.equal(src.includes('window.confirm('), false, '不应使用原生 window.confirm，请使用 InlineConfirm')
+  assert.equal(src.includes('"完成接入"'), false, '顶栏不应重复放置「完成接入」主按钮')
 })

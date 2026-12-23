@@ -21,6 +21,8 @@ import {
   resolveSecretRef,
   requestPrepay,
   queryTrade,
+  requestRefund,
+  queryRefund,
   verifyNotify,
   notifyToEvent,
 } from '../../lib/alipay.js'
@@ -207,5 +209,41 @@ export function createAlipayBridge({
     return { ...relayed, httpStatus: 200, body: 'success', channel: mapped.channel }
   }
 
-  return { prepay, queryAndRelay, verifyAndRelayNotify, config: cfg }
+  /**
+   * 4) 原路退款（alipay.trade.refund）：outRequestNo 为幂等键，重试必复用同一值。
+   */
+  async function refund({ checkoutId = null, tradeNo = null, refundAmount, outRequestNo, refundReason = null } = {}) {
+    try {
+      return await requestRefund({
+        rail,
+        checkoutId,
+        tradeNo,
+        refundAmount,
+        outRequestNo,
+        refundReason,
+        fetchImpl,
+      })
+    } catch (err) {
+      return { ok: false, settled: false, status: 'failed', code: 'ALIPAY_REFUND_FAILED', message: err?.message ?? String(err) }
+    }
+  }
+
+  /**
+   * 5) 查询退款状态（alipay.trade.fastpay.refund.query）。
+   */
+  async function queryRefundStatus({ checkoutId = null, tradeNo = null, outRequestNo } = {}) {
+    try {
+      return await queryRefund({
+        rail,
+        checkoutId,
+        tradeNo,
+        outRequestNo,
+        fetchImpl,
+      })
+    } catch (err) {
+      return { ok: false, settled: false, status: 'failed', code: 'ALIPAY_REFUND_QUERY_FAILED', message: err?.message ?? String(err) }
+    }
+  }
+
+  return { prepay, queryAndRelay, verifyAndRelayNotify, refund, queryRefundStatus, config: cfg }
 }
