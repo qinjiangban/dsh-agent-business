@@ -99,7 +99,7 @@ test('微信支付 v3：Authorization、Native 整数分金额、AES-GCM 解密�
       kind: 'wechat_aipay',
       config: {
         mchid: '1900000001',
-        appid: 'wx1234567890abcdef',
+        appid: 'wx_test_appid_demo',
         serial_no: 'SERIAL001',
         private_key_ref: 'env://TEST_WX_PRIV_040',
         notify_url: 'https://shop.example.com/webhook/payments',
@@ -116,7 +116,7 @@ test('微信支付 v3：Authorization、Native 整数分金额、AES-GCM 解密�
 
     const plain = {
       mchid: '1900000001',
-      appid: 'wx1234567890abcdef',
+      appid: 'wx_test_appid_demo',
       out_trade_no: 'chk_wx_1',
       transaction_id: '4200001234',
       trade_state: 'SUCCESS',
