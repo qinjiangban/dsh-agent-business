@@ -2,7 +2,7 @@
 
 **把一家店装进你的 dsh Agent。** 商品与报价、下单与收款、交付与履约、退款与争议、对外协议面与商家后台，一个插件全部给到；档案、账本、密钥都留在商家自己的环境里。
 
-`DSH 插件` · `MIT` · `零运行时依赖` · `221 项自动化测试` · `v0.4.0`
+`DSH 插件` · `MIT` · `零运行时依赖` · `230 项自动化测试` · `v0.4.0`
 
 ---
 
@@ -29,8 +29,8 @@ dsh（DeepSeek Harness）里的 Agent 能聊天、能调工具，但离「能营
 | 售后与争议 | 工单、退款申请与出账、争议 `raise → mediate / arbitrate`；自动生成**证据包**（规范化条目 + `bundle_hash` + HMAC 签名） |
 | B2B | 发票信息随单、合同号门槛（`b2b.contract.required_above`）、对公转账凭银行流水幂等入账 |
 | 对外协议面 | A2A Agent Card（含目录扩展）+ `POST /a2a` JSON-RPC 2.0、UTP Profile（条件输出 `signing_keys`/`mandates`）+ `ActionResponse` 信封 + Mandate（ES256 `checkout_jwt` 商家签名校验 / SD-JWT + Key Binding JWT）、GB/Z 185 描述投影与工具清单、AIP/ACPs ACS 投影 |
-| 买家侧 | 店铺页（含**多商品购物车合并下单**）、单品商品卡（含主图 `image_url`、规格联动计价、优惠码/地区运费、HTML + JSON 协议）、卡页自助下单、订单进度 HTML 页、买家自助申请退款（不自动出账）、令牌下载 |
-| 商家后台 | 右侧栏仪表板 6 个一级视图（含引导态表单快速开店、**本地主图上传**、**原路退款与查退款结果**、**营销与运费模板**、议价、物流更新、查单同步、争议与证据包验签）；独立部署提供 `GET /admin` Web 管理页 |
+| 买家侧 | 店铺页（含**多商品购物车合并下单**与防占库存上限）、单品商品卡（含主图 `image_url`、规格联动计价、**实时试算报价** `POST /cards/quote`、优惠码/地区运费、HTML + JSON 协议）、卡页自助下单、订单进度 HTML 页、买家自助申请退款（不自动出账）、令牌下载 |
+| 商家后台 | 右侧栏仪表板 6 个一级视图（含引导态表单快速开店、**本地主图上传**、**原路退款与查退款结果**、**营销与运费模板**、**支付宝一键体检**、**CSV 导出（防公式注入 + 隐私脱敏）**、议价、物流更新、查单同步、关单、争议与证据包验签）；独立部署提供与右侧栏对齐的 `GET /admin` Web 管理页（`/` 自动跳转到店铺页，支持优雅停机） |
 | 安全 | 发现 / 只读 / 写入 / 管理四层边界、分面限流、PII 加密落盘、账本文件锁 `withFileLock`、后台定时释放超时未付单、金额整数分、幂等键、密钥只走 `env://` |
 
 ## 安装
@@ -65,17 +65,21 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 
 ## 买家侧：店铺页与商品卡
 
-| 端点 | 说明 |
-|---|---|
-| `GET /dsh-agent-business-api/storefront` | 店铺页：全部在售商品卡片墙 |
-| `GET /dsh-agent-business-api/cards/<item_id>.html` | 商品卡页（自包含 HTML，可 iframe 嵌入） |
-| `GET /dsh-agent-business-api/cards/<item_id>` | 商品卡 JSON（`dsh-product-card/1.0`） |
-| `GET /dsh-agent-business-api/cards/catalog.json` | 全部在售商品与下单令牌、交易指引 |
-| `POST /dsh-agent-business-api/cards/<item_id>/order` | 卡页下单（建单 + 收银台），凭卡页令牌 |
-| `GET /dsh-agent-business-api/cards/orders/<order_id>?token=` | 买家查单 JSON（订单令牌） |
-| `GET /dsh-agent-business-api/cards/orders/<order_id>.html?token=` | 买家订单进度页（HTML：物流/下载/售后/自助申请退款表单） |
-| `POST /dsh-agent-business-api/cards/orders/<order_id>/refund` | 买家自助申请退款（仅建申请进商家审批队列，绝不自动出账） |
-| `GET /dsh-agent-business-api/download?token=` | 数字商品下载（限时、限次、可撤销） |
+面向人类买家提供简洁可读的 `/shop/*` 短链接（原有的 `/dsh-agent-business-api/*` 路径保持 100% 兼容）：
+
+| 可读链接 | 兼容 API 路径 | 说明 |
+|---|---|---|
+| `GET /shop` | `GET /dsh-agent-business-api/storefront` | 店铺页：全部在售商品卡片墙（独立部署访问 `/` 自动跳这里） |
+| `GET /shop/<item_id>`（或 `/shop/item/<item_id>`） | `GET /dsh-agent-business-api/cards/<item_id>.html` | 商品详情与下单页（自包含 HTML，可 iframe 嵌入） |
+| `GET /shop/orders/<order_id>?token=` | `GET /dsh-agent-business-api/cards/orders/<order_id>.html?token=` | 买家订单进度页（HTML：物流/下载/售后/自助申请退款表单） |
+| `GET /shop/download?token=` | `GET /dsh-agent-business-api/download?token=` | 数字商品下载（限时、限次、可撤销） |
+| `GET /shop/payment-return` | `GET /dsh-agent-business-api/payments/alipay/return` | 支付宝 Vibe Pay 同步回跳结果页（中性只读展示，不以回跳参数作为付款成功依据） |
+| `GET /shop/catalog.json` | `GET /dsh-agent-business-api/cards/catalog.json` | 全部在售商品与下单令牌、交易指引 |
+| — | `GET /dsh-agent-business-api/cards/<item_id>` | 商品卡 JSON（`dsh-product-card/1.0`） |
+| — | `POST /dsh-agent-business-api/cards/quote` | 公开只读实时报价试算（商品/数量/规格/优惠码/地区运费，供卡页与购物车实时刷新） |
+| — | `POST /dsh-agent-business-api/cards/<item_id>/order` | 卡页下单（建单 + 收银台），凭卡页令牌 |
+| — | `GET /dsh-agent-business-api/cards/orders/<order_id>?token=` | 买家查单 JSON（订单令牌） |
+| — | `POST /dsh-agent-business-api/cards/orders/<order_id>/refund` | 买家自助申请退款（仅建申请进商家审批队列，绝不自动出账） |
 
 ## 对外 Agent 面（well-known 与回调）
 
@@ -85,11 +89,14 @@ dsh plugin --profile <name> add github:qinjiangban/dsh-agent-business#<commit>
 | `/.well-known/utp`（及 `utp-manifest.json`） | UTP Profile：六维模式、服务端点、六原语（含 `authorization` / `actions{mandate}`） |
 | `/.well-known/agent-description.json` | GB/Z 185.4 描述投影：功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录 |
 | `/.well-known/acs.json` | AIP/ACPs 能力描述（ACS）投影；`aic` 未取得身份码时为 `null` |
+| `/.well-known/act-profile.json` | ACT 2.1 四域信任元数据投影（ADD / CID / PSD / TSD 及 `TSD-CRD` 信用关联，自我声明不构成认证） |
+| `GET /shop/payment-return` | 支付宝 Vibe Pay 同步回跳结果页（中性只读展示，不以回跳参数作为付款成功依据；兼容 `/dsh-agent-business-api/payments/alipay/return`） |
 | `POST /a2a` | A2A JSON-RPC 2.0 端点（`message/send` TextPart 检索 / DataPart 复用白名单鉴权、`tasks/get`、`tasks/cancel`、`agent/authenticatedExtendedCard`） |
 | `POST /mcp` | 店头侧 MCP 端点（JSON-RPC 2.0，读公开、写须 Bearer `DSH_MERCHANT_API_KEY`，不暴露管理/出账动作） |
 | `GET|POST /utp/{primitive}/{action}` | UTP REST 投影与 `GET /utp` 索引（带 `x-utp-envelope: 1` 或 `Accept: application/utp+json` 返回 `ActionResponse` 信封与 `hai`） |
 | `POST /webhook/payments` | 支付回调三模式：支付宝异步通知验签 / 微信支付 API v3 验签解密 / 桥接器转发的已验签 JSON 事件 |
-| `GET /healthz` | 探针与监控，只返回 `{ ok, mode }` |
+| `GET /dsh-agent-business-api/export/{orders,refunds,audit}.csv` | 管理面 CSV 导出（UTF-8 BOM、公式注入防护、订单买家联系方式脱敏、支持 `?from=&to=` 日期筛选） |
+| `POST /dsh-agent-business-api/setup/alipay-test` | 管理面支付宝一键体检（验私钥签名/公钥格式/HTTPS `notify_url`/`return_url`，生成 0.01 元测试链接，不落账不泄露密钥） |
 
 也可以离线编译后自行发布：
 
@@ -113,7 +120,7 @@ npm run compile -- <你的 merchant.json> dist
 |---|---|---|---|
 | 发现 | `/.well-known/*`、`/healthz` | 公开 | 240/min/IP |
 | 只读 | storefront、catalog.json、商品卡页 / JSON | 公开 | 120/min/IP |
-| 写入 | `POST /cards/<item_id>/order` | 卡页令牌（绑定商品、2 小时）+ 同 IP 同商品未支付上限；可选 `dsh.auth.require_agent_identity` | 20/min/IP |
+| 写入 | `POST /cards/<item_id>/order`、`POST /cards/cart/order` | 卡页令牌（绑定商品、2 小时）+ 同 IP 未支付单上限（单 IP 总计 5 笔、单商品 3 笔，超限 429）；可选 `dsh.auth.require_agent_identity` | 20/min/IP |
 | 买家自查 | `/cards/orders/<id>?token=`、`/download` | 订单令牌 / 下载令牌 | 120/min/IP |
 | 管理 | `/overview` `/orders` `/refunds` `/refresh` `/setup` 等 | 本机直连免 token；经反代或公网必须 `DSH_ADMIN_TOKEN` | 60/min/IP |
 
@@ -190,12 +197,12 @@ scripts/                 validate / compile / verify-merchant / selfcheck-gbz185
 ## 校验与测试
 
 ```sh
-npm test                       # 221 项自动化测试（node --test，不依赖 dsh 包）
+npm test                       # 230 项自动化测试（node --test，不依赖 dsh 包）
 npm run check                  # 全量语法检查
 npm run validate -- <merchant.json>
 npm run compile -- <merchant.json> dist
 npm run selfcheck -- --url https://你的域名   # 按 GB/Z 185 类别自检（非官方评测）
-npm run verify -- https://shop.example.com     # 按商家端点契约验收任意 Runtime 的店头
+npm run verify -- https://shop.example.com     # 按商家端点契约验收任意 Runtime 的店头（含 ACT 2.1 / A2A / 支付宝回跳页检查）
 ```
 
 ## 安全边界

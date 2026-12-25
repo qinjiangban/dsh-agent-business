@@ -10,6 +10,7 @@
   // 4. 主题令牌全部走宿主 --dsw-alias-*（亮/暗自动切换），无宿主时回退到品牌橙。
 
   const API_PATH = "/dsh-agent-business-api"
+  const SHOP_PATH = "/shop"
   const TAB_ID = "dsh-agent-business-admin"
   const TAB_KIND = "merchant-admin"
 
@@ -32,6 +33,17 @@
       const h = react.createElement
 
       const API_ROOT = mountPrefixOf(document.baseURI) + API_PATH
+      const SHOP_ROOT = mountPrefixOf(document.baseURI) + SHOP_PATH
+
+      function readableUrl(raw, publicBase) {
+        if (!raw) return ""
+        if (/^https?:\/\//i.test(raw)) return raw
+        if (publicBase) return String(publicBase).replace(/\/+$/, "") + raw
+        if (typeof window !== "undefined" && /^https?:/i.test(window.location?.origin ?? "")) {
+          return window.location.origin + mountPrefixOf(document.baseURI) + raw
+        }
+        return raw
+      }
 
       async function api(path, options = {}) {
         const res = await fetch(API_ROOT + path, {
@@ -47,6 +59,25 @@
           throw err
         }
         return data
+      }
+
+      async function downloadCsv(path, filename, notify) {
+        try {
+          const res = await fetch(API_ROOT + path)
+          if (!res.ok) throw new Error("HTTP " + res.status)
+          const blob = await res.blob()
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement("a")
+          a.href = url
+          a.download = filename
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          URL.revokeObjectURL(url)
+          notify?.("已导出 " + filename)
+        } catch (e) {
+          notify?.("导出失败：" + (e?.message ?? e))
+        }
       }
 
       // ---------- 术语：内部枚举 → 店主能看懂的话 ----------
@@ -777,7 +808,7 @@
             : null)
       }
 
-      function CatalogView({ rows: items, onChanged, notify }) {
+      function CatalogView({ rows: items, publicBase = "", onChanged, notify }) {
         const [adding, setAdding] = useState(false)
         const [form, setForm] = useState({ name: "", price: "", stock: "", kind: "physical", file_url: "", image_url: "" })
         const [editingId, setEditingId] = useState(null)
@@ -818,7 +849,16 @@
         }
 
         const list = items ?? []
-        const openCard = (id) => window.open(API_ROOT + "/cards/" + encodeURIComponent(id) + ".html", "_blank", "noopener")
+        const openCard = (id) => window.open(SHOP_ROOT + "/" + encodeURIComponent(id), "_blank", "noopener")
+        const copyCardLink = async (id) => {
+          const url = readableUrl(SHOP_PATH + "/" + encodeURIComponent(id), publicBase)
+          try {
+            await navigator.clipboard.writeText(url)
+            notify?.("已复制商品链接")
+          } catch {
+            setErr("复制商品链接失败，请重试")
+          }
+        }
         const copyCard = async (id) => {
           try {
             let txt = cardJson[id]
@@ -1022,7 +1062,8 @@
                             h("span", { className: "mam-mono mam-muted" }, short(i.item_id, 14)),
                             h("span", { className: "mam-actions" },
                               h("button", { className: "mam-btn mam-btn-xs", type: "button", onClick: () => (editingId === i.item_id ? setEditingId(null) : startEdit(i)), title: "编辑价格、库存、上下架" }, h(Icon, { name: "edit", size: 13 }), editingId === i.item_id ? "收起" : "编辑"),
-                              h("button", { className: "mam-btn mam-btn-xs", type: "button", onClick: () => openCard(i.item_id), title: "打开买家看到的商品卡" }, h(Icon, { name: "eye", size: 13 }), "卡页"),
+                              h("button", { className: "mam-btn mam-btn-xs", type: "button", onClick: () => openCard(i.item_id), title: "打开买家看到的商品页" }, h(Icon, { name: "eye", size: 13 }), "商品页"),
+                              h("button", { className: "mam-btn mam-btn-xs", type: "button", onClick: () => copyCardLink(i.item_id), title: "复制可发给买家的商品链接" }, h(Icon, { name: "copy", size: 13 }), "链接"),
                               h("button", { className: "mam-btn mam-btn-xs", type: "button", onClick: () => copyCard(i.item_id), title: "复制给 Agent 用的商品卡 JSON" }, h(Icon, { name: "copy", size: 13 }), "JSON"))))))))
       }
 
@@ -1086,6 +1127,7 @@
         const canDeliverDigital = (o) => o.status === "paid" && o.item_fulfillment === "download" && (!o.delivery || o.delivery.status === "pending")
         const canConfirmBank = (o) => o.status === "created" && o.checkout?.kind === "bank_transfer"
         const canSyncPay = (o) => o.status === "created" && (o.checkout?.kind === "alipay_aipay" || o.checkout?.kind === "wechat_aipay")
+        const canClosePay = (o) => (o.status === "created" || o.status === "draft") && o.checkout?.kind === "alipay_aipay"
         const canCancel = (o) => o.status === "created" || o.status === "draft"
         const canConfirm = (o) => o.status === "paid" && o.delivery && o.delivery.status === "issued"
 
@@ -1164,6 +1206,9 @@
                               canSyncPay(o)
                                 ? h("button", { className: "mam-btn mam-btn-sm", type: "button", disabled: busy === o.order_id, onClick: () => syncPay(o) }, busy === o.order_id ? "查单中…" : "查单同步")
                                 : null,
+                              canClosePay(o) && cfm !== "closePay"
+                                ? h("button", { className: "mam-btn mam-btn-sm", type: "button", disabled: busy === o.order_id, onClick: () => { setShipId(null); setBankId(null); setConfirming({ id: o.order_id, kind: "closePay" }) } }, "关单")
+                                : null,
                               canShip(o) && shipId !== o.order_id
                                 ? h("button", { className: "mam-btn mam-btn-primary mam-btn-sm", type: "button", disabled: busy === o.order_id, onClick: () => openShip(o) },
                                     busy === o.order_id ? "处理中…" : "去发货")
@@ -1188,6 +1233,20 @@
                                 onCancel: () => setConfirming(null),
                                 onConfirm: async () => {
                                   const ok = await run(o.order_id, `/orders/${encodeURIComponent(o.order_id)}/cancel`, {}, "订单已取消，库存已释放")
+                                  if (ok) setConfirming(null)
+                                },
+                              })
+                            : null,
+                          cfm === "closePay"
+                            ? h(InlineConfirm, {
+                                title: "关闭支付宝未付款交易并取消订单？",
+                                desc: `将调用 alipay.trade.close 关闭收银台，防止买家继续支付，并释放该笔库存。`,
+                                confirmLabel: "确认关单",
+                                danger: true,
+                                busy: busy === o.order_id,
+                                onCancel: () => setConfirming(null),
+                                onConfirm: async () => {
+                                  const ok = await run(o.order_id, `/orders/${encodeURIComponent(o.order_id)}/close-payment`, { cancel_order: true }, "支付宝交易已关闭，订单已取消")
                                   if (ok) setConfirming(null)
                                 },
                               })
@@ -1441,7 +1500,8 @@
       function OrdersHubView({ sub, setSub, filter, stats, lists, onChanged, notify }) {
         const orderBadge = (stats?.to_ship || 0) + (stats?.bank_transfer_pending || 0)
         return h("div", { className: "mam-stack" },
-          h(PageHead, { title: "订单", desc: "处理订单、议价报价、收款与回调、跟踪交付" }),
+          h(PageHead, { title: "订单", desc: "处理订单、议价报价、收款与回调、跟踪交付" },
+            h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => downloadCsv("/export/orders.csv", "orders.csv", notify) }, "导出 CSV")),
           h(Segmented, {
             label: "订单子视图",
             value: sub,
@@ -1750,7 +1810,8 @@
 
       function AftersalesHubView({ sub, setSub, stats, lists, onChanged, notify }) {
         return h("div", { className: "mam-stack" },
-          h(PageHead, { title: "售后", desc: "集中处理退款审批、争议与人工工单" }),
+          h(PageHead, { title: "售后", desc: "集中处理退款审批、争议与人工工单" },
+            h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => downloadCsv("/export/refunds.csv", "refunds.csv", notify) }, "导出退款 CSV")),
           h(Segmented, {
             label: "售后子视图",
             value: sub,
@@ -1804,7 +1865,8 @@
           return day || "更早"
         }
         return h("div", { className: "mam-stack" },
-          h(PageHead, { title: "流水", desc: "只增不改，不含买家隐私" }),
+          h(PageHead, { title: "流水", desc: "只增不改，不含买家隐私" },
+            h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: () => downloadCsv("/export/audit.csv", "audit.csv", notify) }, "导出 CSV")),
           list.length === 0
             ? h(Card, null, h(Empty, { icon: "list", title: "还没有流水", desc: "建单、收款、退款、交付都会自动记一条。" }))
             : h("div", { className: "mam-stack" },
@@ -1842,9 +1904,11 @@
       /** 配置中心（合并原「设置」与「接入」：收款 / 风控与通知 / 协议与目录，零重复入口）。 */
       function SettingsHubView({ sub, setSub, settings, setup, onChanged, notify }) {
         const stripEnv = (v) => (typeof v === "string" && v.startsWith("env://") ? v.slice("env://".length) : (v ?? ""))
-        const [railForm, setRailForm] = useState({ app_id: "", private_key_ref: "", alipay_public_key_ref: "", notify_url: "", return_url: "", bridge_url: "", bridge_token_ref: "", seller_id: "" })
+        const [railForm, setRailForm] = useState({ app_id: "", private_key_ref: "", alipay_public_key_ref: "", notify_url: "", return_url: "", bridge_url: "", bridge_token_ref: "", seller_id: "", sandbox: false })
         const [railDirty, setRailDirty] = useState(false)
         const [railBusy, setRailBusy] = useState(false)
+        const [aliTest, setAliTest] = useState(null)
+        const [aliTesting, setAliTesting] = useState(false)
 
         const [wxForm, setWxForm] = useState({ mchid: "", appid: "", serial_no: "", private_key_ref: "", apiv3_key_ref: "", platform_cert_ref: "", notify_url: "", bridge_url: "", bridge_token_ref: "" })
         const [wxDirty, setWxDirty] = useState(false)
@@ -1885,10 +1949,11 @@
             private_key_ref: stripEnv(a.private_key_ref),
             alipay_public_key_ref: stripEnv(a.alipay_public_key_ref),
             notify_url: a.notify_url ?? setup.notify_url_suggestion ?? "",
-            return_url: a.return_url ?? "",
+            return_url: a.return_url ?? setup.return_url_suggestion ?? "",
             bridge_url: a.bridge_url ?? "",
             bridge_token_ref: stripEnv(a.bridge_token_ref),
             seller_id: a.seller_id ?? "",
+            sandbox: a.sandbox === true,
           })
         }, [setup, railDirty])
 
@@ -1969,6 +2034,15 @@
             notify?.(r?.connected ? "支付宝 AI 付配置已保存并热生效" : "已保存，还缺：" + (r?.missing ?? []).join("、"))
             await onChanged?.()
           } catch (e) { setErr(e?.message ?? String(e)) } finally { setRailBusy(false) }
+        }
+
+        const runAliTest = async () => {
+          setAliTesting(true); setErr(null)
+          try {
+            const r = await api("/setup/alipay-test", { method: "POST", body: "{}" })
+            setAliTest(r)
+            notify?.(r?.ok ? "支付宝密钥与环境体检通过" : "体检发现待修复项")
+          } catch (e) { setErr(e?.message ?? String(e)) } finally { setAliTesting(false) }
         }
 
         const saveWechat = async () => {
@@ -2154,15 +2228,35 @@
                       h("input", { className: "mam-input", value: railForm.alipay_public_key_ref, onChange: setRailField("alipay_public_key_ref"), placeholder: "ALIPAY_PUBLIC_KEY", spellCheck: false })),
                     h(Field, { label: "异步通知地址 notify_url", hint: "密钥只写环境变量名，不写密钥原文", full: true },
                       h("input", { className: "mam-input", value: railForm.notify_url, onChange: setRailField("notify_url"), placeholder: setup.notify_url_suggestion ?? "https://你的域名/webhook/payments", spellCheck: false })),
-                    h(Field, { label: "付款后跳回地址 return_url（选填）", full: true },
-                      h("input", { className: "mam-input", value: railForm.return_url, onChange: setRailField("return_url"), placeholder: "https://你的域名/...", spellCheck: false })),
+                    h(Field, { label: "付款后跳回地址 return_url（选填）", hint: "默认指向本店中性回跳结果页（仅提示，不作付款成功依据）", full: true },
+                      h("input", { className: "mam-input", value: railForm.return_url, onChange: setRailField("return_url"), placeholder: setup.return_url_suggestion ?? "https://你的域名/shop/payment-return", spellCheck: false })),
+                    h(Field, { label: "联调环境", full: true },
+                      h("label", { className: "mam-checkrow" },
+                        h("input", { type: "checkbox", checked: railForm.sandbox === true, onChange: (e) => { setRailDirty(true); setRailForm((f) => ({ ...f, sandbox: e.target.checked })) } }),
+                        "使用支付宝开放平台沙箱网关（仅 Vibe Pay 联调；沙箱通过不代表正式上线）")),
                     h(Field, { label: "支付宝桥接器地址 bridge_url（选填）" },
                       h("input", { className: "mam-input", value: railForm.bridge_url, onChange: setRailField("bridge_url"), placeholder: "http://127.0.0.1:8788", spellCheck: false })),
                     h(Field, { label: "桥接器令牌环境变量名（选填）" },
                       h("input", { className: "mam-input", value: railForm.bridge_token_ref, onChange: setRailField("bridge_token_ref"), placeholder: "BRIDGE_TOKEN", spellCheck: false })),
                     h("div", { className: "mam-form-actions mam-full" },
                       h(CopyBtn, { text: railForm.notify_url || setup.notify_url_suggestion, label: "复制回调地址", size: "sm" }),
+                      railForm.return_url || setup.return_url_suggestion
+                        ? h(CopyBtn, { text: railForm.return_url || setup.return_url_suggestion, label: "复制回跳地址", size: "sm" })
+                        : null,
+                      h("button", { className: "mam-btn mam-btn-sm", type: "button", onClick: runAliTest, disabled: aliTesting }, aliTesting ? "体检中…" : "一键体检"),
                       h("button", { className: "mam-btn mam-btn-primary mam-btn-sm", type: "button", onClick: saveRail, disabled: railBusy }, railBusy ? "保存中…" : "保存配置"))),
+
+                  aliTest
+                    ? h("div", { className: "mam-alipay-state" },
+                        (aliTest.checks ?? []).map((c) =>
+                          h("div", { className: "mam-hint", key: c.id, style: { color: c.ok ? "var(--m-ok)" : "var(--m-bad)" } },
+                            (c.ok ? "✓ " : "✗ ") + c.label + "：" + c.detail)),
+                        (aliTest.warnings ?? []).map((w, idx) =>
+                          h("div", { className: "mam-hint", key: "w" + idx }, "⚠ " + w)),
+                        aliTest.sandbox && aliTest.sample_payment_link
+                          ? h("a", { className: "mam-btn mam-btn-sm", href: aliTest.sample_payment_link, target: "_blank", rel: "noopener", style: { marginTop: 6, width: "fit-content" } }, "打开 0.01 元沙箱测试链接")
+                          : null)
+                    : null,
 
                   h("details", { className: "mam-details" },
                     h("summary", { className: "mam-summary" }, h(Icon, { name: "chevronRight", size: 14 }), "查看支付宝 AI 付开通步骤与材料清单"),
@@ -2336,25 +2430,43 @@
                             mktVer.expires_at ? h("div", { className: "mam-hint" }, "挑战有效至 " + timeStr(mktVer.expires_at)) : null)
                         : null)),
 
-                  h(Card, { title: "对外协议端点" },
+                  h(Card, { title: "店铺分享链接（发给客户）" },
                     h(CardBody, null,
                       h("div", { className: "mam-stack-sm" },
                         [
-                          ["店铺页", endpoints.storefront],
-                          ["商品卡目录", endpoints.catalog_json],
-                          ["A2A Agent Card", endpoints.agent_card],
-                          ["UTP Profile", endpoints.utp_profile],
-                          ["GB/Z 185 描述", endpoints.agent_description],
-                          ["AIP/ACPs ACS", endpoints.acs],
-                          ["A2A JSON-RPC", endpoints.a2a],
-                          ["MCP 端点", endpoints.mcp],
-                          ["UTP REST 投影", endpoints.utp_rest],
-                          ["支付回调", endpoints.webhook],
-                        ].filter(([, url]) => Boolean(url)).map(([lbl, url]) =>
-                          h("div", { className: "mam-copybox", key: lbl },
-                            h("span", { className: "mam-xs mam-muted", style: { flex: "none", width: 96 } }, lbl),
-                            h("span", { className: "mam-mono mam-xs mam-copybox-txt" }, url),
-                            h(CopyBtn, { text: url })))))),
+                          ["店铺主页", endpoints.storefront],
+                          ["支付宝付款回跳页", endpoints.alipay_return],
+                        ].filter(([, url]) => Boolean(url)).map(([lbl, url]) => {
+                          const full = readableUrl(url, setup.public_base_url)
+                          return h("div", { className: "mam-copybox", key: lbl },
+                            h("span", { className: "mam-xs mam-muted", style: { flex: "none", width: 112 } }, lbl),
+                            h("a", { className: "mam-mono mam-xs mam-copybox-txt", href: full, target: "_blank", rel: "noopener", style: { color: "inherit", textDecoration: "none" } }, full),
+                            h(CopyBtn, { text: full }))
+                        })))),
+
+                  h(Card, { title: "对外协议端点（给外部 AI / Agent 与支付网关）" },
+                    h(CardBody, null,
+                      h("div", { className: "mam-stack-sm" },
+                        [
+                          ["商品卡目录", endpoints.catalog_json, true],
+                          ["A2A Agent Card", endpoints.agent_card, true],
+                          ["UTP Profile", endpoints.utp_profile, true],
+                          ["GB/Z 185 描述", endpoints.agent_description, true],
+                          ["AIP/ACPs ACS", endpoints.acs, true],
+                          ["ACT 2.1 信任声明", endpoints.act_profile, true],
+                          ["A2A JSON-RPC", endpoints.a2a, false],
+                          ["MCP 端点", endpoints.mcp, false],
+                          ["UTP REST 投影", endpoints.utp_rest, false],
+                          ["支付回调", endpoints.webhook, false],
+                        ].filter(([, url]) => Boolean(url)).map(([lbl, url, isLink]) => {
+                          const full = readableUrl(url, setup.public_base_url)
+                          return h("div", { className: "mam-copybox", key: lbl },
+                            h("span", { className: "mam-xs mam-muted", style: { flex: "none", width: 112 } }, lbl),
+                            isLink
+                              ? h("a", { className: "mam-mono mam-xs mam-copybox-txt", href: full, target: "_blank", rel: "noopener", style: { color: "inherit", textDecoration: "none" } }, full)
+                              : h("span", { className: "mam-mono mam-xs mam-copybox-txt" }, full),
+                            h(CopyBtn, { text: full }))
+                        })))),
 
                   h("details", { className: "mam-card" },
                     h("summary", { className: "mam-summary", style: { padding: "12px 15px", display: "flex", width: "100%" } },
@@ -2606,7 +2718,7 @@
           view === "overview"
             ? h(OverviewView, { data, go })
             : view === "catalog"
-              ? h(CatalogView, { rows: lists.catalog?.items, onChanged: refreshAll, notify })
+              ? h(CatalogView, { rows: lists.catalog?.items, publicBase: idn?.service_endpoint || lists.setup?.public_base_url || "", onChanged: refreshAll, notify })
               : view === "orders"
                 ? h(OrdersHubView, { sub: ordersSub, setSub: setOrdersSub, filter: ordersFilter, stats, lists, onChanged: refreshAll, notify })
                 : view === "aftersales"
@@ -2630,7 +2742,7 @@
                   data.config?.env?.isDev ? h("span", { className: "mam-envchip" }, "开发环境") : null))),
             h("div", { className: "mam-top-actions" },
               h("button", { className: "mam-iconbtn", type: "button", title: "看店铺（买家视角）", "aria-label": "看店铺",
-                onClick: () => window.open(API_ROOT + "/storefront", "_blank", "noopener") }, h(Icon, { name: "store", size: 16 })),
+                onClick: () => window.open(SHOP_ROOT, "_blank", "noopener") }, h(Icon, { name: "store", size: 16 })),
               h("button", { className: "mam-iconbtn", type: "button", title: "重读档案", "aria-label": "重读档案", disabled: busy, onClick: () => act("/refresh") },
                 h(Icon, { name: "refresh", size: 16 })))),
 

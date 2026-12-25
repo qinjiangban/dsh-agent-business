@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { validateMerchant, normalizeMerchant } from '../lib/schema.js'
 import { buildAgentCard, buildUtpProfile, buildUtpRuntime, buildEndpointInventory, buildBridgeHint } from '../lib/a2a.js'
 import { buildToolManifest, buildAcs, GBZ185_REFERENCES } from '../lib/gbz185.js'
+import { buildActProfile } from '../lib/act.js'
 import { trackAgentDescription } from '../lib/description-history.js'
 import { createRequire } from 'node:module'
 
@@ -42,6 +43,7 @@ writeFileSync(
   JSON.stringify(trackAgentDescription(merchant, { dataDir: null }), null, 2),
 )
 writeFileSync(join(outDir, 'acs.json'), JSON.stringify(buildAcs(merchant, { pluginVersion: pkg.version }), null, 2))
+writeFileSync(join(outDir, 'act-profile.json'), JSON.stringify(buildActProfile(merchant, { pluginVersion: pkg.version }), null, 2))
 writeFileSync(join(outDir, 'tools.json'), JSON.stringify(buildToolManifest(merchant), null, 2))
 writeFileSync(join(outDir, 'endpoints.json'), JSON.stringify({ ...buildEndpointInventory(merchant), bridge: buildBridgeHint(merchant) }, null, 2))
 writeFileSync(join(outDir, 'report.txt'), [
@@ -56,7 +58,7 @@ writeFileSync(join(outDir, 'report.txt'), [
   ...report.warnings.map(w => `  - [${w.path}] ${w.message}`),
 ].join('\n'))
 
-console.log(`✓ 已生成 ${outDir}/agent-card.json、utp-profile.json、utp-runtime.json、agent-description.json、acs.json、tools.json、endpoints.json、report.txt`)
+console.log(`✓ 已生成 ${outDir}/agent-card.json、utp-profile.json、utp-runtime.json、agent-description.json、acs.json、act-profile.json、tools.json、endpoints.json、report.txt`)
 if (report.errors.length > 0) {
   console.warn(`⚠ 校验有 ${report.errors.length} 个错误，产物仅供参考`)
   process.exit(1)

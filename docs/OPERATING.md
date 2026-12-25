@@ -142,11 +142,11 @@ node scripts/compile-runtime.mjs merchant.json dist
 
 - **概览**：缺关键配置时仅显示一条单行提示条（直达「配置」）；今日营收 / 今日订单 / 待处理 KPI、待处理事项（含待处理议价，精准跳转子视图/筛选）、近 7 天趋势、可折叠档案提醒；
 - **商品**：状态筛选与搜索、商品卡片（主图缩略图与库存进度条）、上新与编辑（改价、补货/不限量、上下架、主图外链或**本地图片上传**、数字文件地址）、卡页与 JSON 就地复制；空态仅保留一个主按钮；
-- **订单**（分段：订单 / 议价 / 收款与回调 / 交付进度）：状态筛选、多商品/优惠券/运费标签、支付宝/微信主动查单同步、发货、签发数字下载、B2B 对公转账登记入账、内联确认收货与取消、卖方还价与锁定条款、支付回调与物流时间线/内联更新物流/签收/拒收；
-- **售后**（分段：退款 / 争议 / 工单）：已配置渠道时支持选择「原路退款并出账」或「仅账本记账」，受理中显示「查退款结果」；争议证据包 HMAC 验签与调解/终局仲裁；工单关闭；
-- **流水**：分类筛选 + 按天分组审计时间线；
-- **配置**（分段：收款 / 风控与通知 / 营销与运费 / 协议与目录）：合并原「设置」与「接入」，顶部四步进度条；支付宝 AI 付（含 `return_url` / `bridge_url`）置顶 + 可折叠微信支付 API v3 Native 配置；风控与店主通知 Webhook/测试通知；优惠券与运费模板；公网地址与 `/mcp` 声明、目录 0.5/0.3 入驻与控制权验证、端点清单（含 `/a2a`）与折叠只读系统信息；
-- 顶栏只保留「看店铺」「重读档案」两个图标按钮；成功提示使用底部浮动 Toast，无原生 `window.confirm` 弹窗；引导模式支持表单快速开店（`POST /setup/create`）并热切换进入 `live`；独立部署额外提供 `GET /admin` Web 管理页。
+- **订单**（分段：订单 / 议价 / 收款与回调 / 交付进度）：状态筛选、多商品/优惠券/运费标签、支付宝/微信主动查单同步、支付宝未付款交易「关单」（`alipay.trade.close`）、发货、签发数字下载、B2B 对公转账登记入账、内联确认收货与取消、导出订单 CSV、卖方还价与锁定条款、支付回调与物流时间线/内联更新物流/签收/拒收；
+- **售后**（分段：退款 / 争议 / 工单）：已配置渠道时支持选择「原路退款并出账」或「仅账本记账」，受理中显示「查退款结果」，支持导出退款 CSV；争议证据包 HMAC 验签与调解/终局仲裁；工单关闭；
+- **流水**：分类筛选 + 按天分组审计时间线 + 导出审计 CSV（所有 CSV 均为 UTF-8 BOM、防公式注入，订单 CSV 仅含脱敏联系方式，支持 `?from=YYYY-MM-DD&to=YYYY-MM-DD`）；
+- **配置**（分段：收款 / 风控与通知 / 营销与运费 / 协议与目录）：合并原「设置」与「接入」，顶部四步进度条；支付宝 AI 付（含 `sandbox`、`return_url` / `bridge_url` 与**「一键体检」** `POST /setup/alipay-test`）置顶 + 可折叠微信支付 API v3 Native 配置；风控与店主通知 Webhook/测试通知；优惠券与运费模板；公网地址与 `/mcp` 声明、目录 0.5/0.3 入驻与控制权验证、**「店铺分享链接（发给客户）」**（`/shop`、`/shop/payment-return` 可点击打开与复制）与**「对外协议端点（给外部 AI / Agent 与支付网关）」**（含 `/a2a` 与 ACT 2.1 Profile，完整可读 URL + 一键复制）与折叠只读系统信息；
+- 顶栏只保留「看店铺」（打开 `/shop`）「重读档案」两个图标按钮；商品卡支持直接打开 `/shop/<item_id>` 与一键「复制链接」；成功提示使用底部浮动 Toast，无原生 `window.confirm` 弹窗；引导模式支持表单快速开店（`POST /setup/create`）并热切换进入 `live`；独立部署（`deploy/standalone-server.mjs`）提供与右侧栏对齐的 `GET /admin` 管理页、`GET /` 自动重定向到 `/shop`，并支持 `SIGTERM` / `SIGINT` 优雅停机。
 
 面板随容器宽度响应式：窄栏（右侧栏）用横向滚动标签条 + 单列卡片，容器 ≥ 860px 自动切换左侧分组导航 + 内容区；亮 / 暗主题跟随宿主令牌。开发环境与生产环境隔离：默认生产用 `merchant.json` + `.merchant-data/`；设置 `env: dev` 或 `DSH_AGENT_BUSINESS_ENV=dev` 后改用 `merchant.dev.json` + `.merchant-data-dev/`，演示数据不会进入商家生产档案。后台标题会显示「开发环境」。
 
@@ -164,7 +164,7 @@ node scripts/compile-runtime.mjs merchant.json dist
 
 ### 8.3 日常运维
 
-- **巡检**：让 Agent 跑 `merchant_audit`（档案校验 + 账本统计 + 限额合规 + 数据文件）；或 `npm run selfcheck -- --url https://<域名>`。
+- **巡检**：让 Agent 跑 `merchant_audit`（档案校验 + 账本统计 + 限额合规 + 数据文件）；或 `npm run selfcheck -- --url https://<域名>`；或 `npm run verify -- https://<域名>`（含 ACT 2.1 Profile、A2A JSON-RPC 与支付宝同步回跳页检查）。仓库已配置 GitHub Actions CI（`.github/workflows/ci.yml`）在 push/PR 到 `main` 时自动跑 `check` / `test` / `validate` / `selfcheck` / `compile`。
 - **备份**：定期备份 `merchant.json` + `.merchant-data/`（含 `secret.key`、`evidence/`、`audit/`）。
 - **对账**：`events.json`（verified）与轨道方账单按月核对；差额走人工。
 - **升级**：本插件只增不改账本文件格式；升级前备份数据目录即可。

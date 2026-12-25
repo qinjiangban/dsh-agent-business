@@ -6,6 +6,7 @@
  *   - /.well-known/{agent-card.json,utp,utp-manifest.json,agent-description.json,acs.json}
  *   - /healthz
  *   - /webhook/payments
+ *   - /shop, /shop/:item, /shop/orders/:id, /shop/download, /shop/payment-return （人类买家可读短链接）
  *   - /dsh-agent-business-api/*   （店头、商品卡、下单、买家查单、下载门禁、管理面）
  *   - /mcp                        （店头侧 MCP JSON-RPC 2.0）
  *   - /utp/{primitive}/{action}   （UTP REST 投影）
@@ -47,11 +48,16 @@ const ctx = {
 
 registerBackendApi(ctx, runtime, { logger: console })
 maybeAutoList(runtime, console)
-startMaintenanceTimer(runtime, { logger: console })
+const stopTimer = startMaintenanceTimer(runtime, { logger: console })
 const ADMIN_HTML = renderStandaloneAdminHtml()
 
 const server = createServer(async (req, res) => {
   const path = String(req.url ?? '/').split('?')[0]
+  if (req.method === 'GET' && path === '/') {
+    res.writeHead(302, { location: '/shop', 'cache-control': 'no-store' })
+    res.end()
+    return
+  }
   if (req.method === 'GET' && (path === '/admin' || path === '/admin/')) {
     const body = Buffer.from(ADMIN_HTML, 'utf8')
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': body.length, 'cache-control': 'no-store' })
@@ -84,3 +90,19 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`[dsh-agent-business] storefront listening on http://${HOST}:${PORT} (mode=${runtime.mode}, admin=/admin)`)
 })
+
+let shuttingDown = false
+const shutdown = (signal) => {
+  if (shuttingDown) return
+  shuttingDown = true
+  console.log(`[dsh-agent-business] received ${signal}, shutting down gracefully...`)
+  try { stopTimer?.() } catch { /* ignore */ }
+  const force = setTimeout(() => process.exit(0), 10_000)
+  force.unref?.()
+  server.close(() => {
+    clearTimeout(force)
+    process.exit(0)
+  })
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))

@@ -159,6 +159,28 @@ if (agentCard) {
   }
 }
 
+// ---------- 推荐：ACT 2.1 四域信任声明 ----------
+const actRes = await getJson(`${root}/.well-known/act-profile.json`)
+if (!actRes.ok || !actRes.body || typeof actRes.body !== 'object') {
+  record('SHOULD', 'ACT 2.1 Profile', false, '未发布 /.well-known/act-profile.json')
+} else {
+  const d = actRes.body.domains ?? {}
+  const ok = actRes.body.protocol === 'ACT' && d.ADD && d.CID && d.PSD && d.TSD
+  record('SHOULD', 'ACT 2.1 Profile', Boolean(ok), ok ? `version ${actRes.body.version ?? '—'}（ADD/CID/PSD/TSD 齐全）` : '缺少 protocol=ACT 或四域字段')
+}
+
+// ---------- 推荐：A2A JSON-RPC ----------
+const a2aRes = await getJson(`${root}/a2a`)
+if (!a2aRes.ok || !a2aRes.body || !a2aRes.body.ok || !Array.isArray(a2aRes.body.methods)) {
+  record('SHOULD', 'A2A JSON-RPC', false, 'GET /a2a 不可用或缺少 methods 声明')
+} else {
+  record('SHOULD', 'A2A JSON-RPC', true, `${a2aRes.body.methods.length} 个方法（${a2aRes.body.methods.join(', ')}）`)
+}
+
+// ---------- 推荐：支付宝同步回跳页 ----------
+const retRes = await getStatus(`${root}/dsh-agent-business-api/payments/alipay/return`)
+record('SHOULD', '支付宝同步回跳页', retRes.ok, retRes.ok ? `/dsh-agent-business-api/payments/alipay/return → ${retRes.status}` : `HTTP ${retRes.status || retRes.error || 'error'}`)
+
 // ---------- 判定 ----------
 const mustFails = results.filter((r) => r.level === 'MUST' && !r.ok)
 const shouldFails = results.filter((r) => r.level === 'SHOULD' && !r.ok)

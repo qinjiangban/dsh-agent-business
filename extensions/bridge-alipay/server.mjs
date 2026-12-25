@@ -100,7 +100,7 @@ const server = createServer(async (req, res) => {
       return sendText(res, out.httpStatus, out.body)
     }
 
-    if (req.method === 'POST' && (path === '/prepay' || path === '/query' || path === '/refund' || path === '/refund/query')) {
+    if (req.method === 'POST' && (path === '/prepay' || path === '/query' || path === '/refund' || path === '/refund/query' || path === '/close')) {
       if (!BRIDGE_TOKEN) {
         return sendJson(res, 503, { ok: false, code: 'BRIDGE_TOKEN_NOT_CONFIGURED', message: '请设置 DSH_BRIDGE_TOKEN' })
       }
@@ -116,6 +116,13 @@ const server = createServer(async (req, res) => {
       }
       if (path === '/prepay') {
         const out = await bridge.prepay({ order: body.order, checkout: body.checkout })
+        return sendJson(res, out.ok ? 200 : 502, out)
+      }
+      if (path === '/close') {
+        const out = await bridge.close({
+          checkoutId: body.checkout_id ?? body.checkoutId ?? null,
+          tradeNo: body.trade_no ?? body.tradeNo ?? null,
+        })
         return sendJson(res, out.ok ? 200 : 502, out)
       }
       if (path === '/refund') {

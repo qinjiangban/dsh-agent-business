@@ -23,6 +23,7 @@ import {
   queryTrade,
   requestRefund,
   queryRefund,
+  closeTrade,
   verifyNotify,
   notifyToEvent,
 } from '../../lib/alipay.js'
@@ -245,5 +246,16 @@ export function createAlipayBridge({
     }
   }
 
-  return { prepay, queryAndRelay, verifyAndRelayNotify, refund, queryRefundStatus, config: cfg }
+  /**
+   * 6) 关闭未付款交易（alipay.trade.close）。
+   */
+  async function close({ checkoutId = null, tradeNo = null } = {}) {
+    try {
+      return await closeTrade({ rail, checkoutId, tradeNo, fetchImpl })
+    } catch (err) {
+      return { ok: false, code: 'ALIPAY_CLOSE_FAILED', message: err?.message ?? String(err) }
+    }
+  }
+
+  return { prepay, queryAndRelay, verifyAndRelayNotify, refund, queryRefundStatus, close, config: cfg }
 }

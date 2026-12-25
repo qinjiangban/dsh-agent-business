@@ -79,6 +79,8 @@
 | `GET|POST /utp/{primitive}/{action}` | UTP REST 投影 | 带 `x-utp-envelope: 1` 或 `Accept: application/utp+json` 返回 `ActionResponse` 信封与 `hai` 字段 |
 | `/.well-known/agent-description.json` | GB/Z 185.4 描述投影 | 功能 / 权限 / 服务范围 / 端点 + 修订号与变更记录（`dataDir/agent-description-state.json`） |
 | `/.well-known/acs.json` | AIP/ACPs ACS 投影 | 能力声明与端点；`aic` 仅在商家配置身份码后出现，插件不伪造 |
+| `/.well-known/act-profile.json` | ACT 2.1 信任声明 | ADD / CID / PSD / TSD 四域与 `TSD-CRD` 信用关联投影（自我声明，不构成认证） |
+| `GET /shop/payment-return` | 支付宝同步回跳页 | 中性只读结果页；不以同步回跳参数作为付款成功依据，未付款可查单（兼容 `/dsh-agent-business-api/payments/alipay/return`） |
 | `POST /webhook/payments` | 支付回调 | 见 3.3 |
 | `GET /healthz` | 健康检查 | 只回 `{ ok, mode }`，不泄露 merchant_id / uptime |
 
@@ -88,14 +90,14 @@
 
 ### 3.8 买家侧（购物卡）
 
-- 店铺页 `/storefront`、商品卡页 `/cards/<item_id>.html`、商品卡 JSON `/cards/<item_id>`、目录快照 `/cards/catalog.json`（每张卡带 2 小时 `order_token` 与交易指引）；
-- 下单 `POST /cards/<item_id>/order`：校验卡页令牌 → 建单 + 收银台（配置 `bridge_url` 时自动调用 `/prepay`）→ 返回支付宝 `payment_link` / 微信 `code_url` / 对公转账信息；支持主图 `image_url`、规格联动计价、发票与合同号输入；同一 IP 同一商品最多 3 笔未支付单；
+- 面向人类买家提供可读短链接：`/shop`（店铺页）、`/shop/<item_id>`（商品详情与下单页）、`/shop/orders/<order_id>?token=`（订单进度页）、`/shop/download?token=`（数字下载）、`/shop/payment-return`（支付宝同步回跳页）、`/shop/catalog.json`；原 `/dsh-agent-business-api/storefront` 与 `/dsh-agent-business-api/cards/*` 路径保持 100% 兼容；
+- 下单 `POST /cards/<item_id>/order` 与购物车合并下单 `POST /cards/cart/order`：校验卡页令牌 → 建单 + 收银台（配置 `bridge_url` 时自动调用 `/prepay`）→ 返回支付宝 `payment_link` / 微信 `code_url` / 对公转账信息；支持主图 `image_url`、规格联动计价、**实时试算报价 `POST /cards/quote`**（数量/规格/优惠码/地区运费实时刷新）、发票与合同号输入；同一 IP 未支付单受上限保护（单 IP 总计 `MAX_OPEN_ORDERS_PER_IP=5`、单商品 `MAX_OPEN_ORDERS_PER_ITEM=3`，超限返回 `429 TOO_MANY_OPEN_ORDERS`）；
 - 买家查单：`/cards/orders/<order_id>?token=`（只读 JSON）与 `/cards/orders/<order_id>.html?token=`（人类可读进度页）；自助退款：`POST /cards/orders/<order_id>/refund`（仅建申请进审批队列，不自动出账）；下载：`/download?token=`。
 
 ### 3.9 商家后台（`client.js`）
 
 - 右侧栏 tab「商家后台」，React 组件注入，无外部依赖；数据来自同源 `/dsh-agent-business-api/*`；
-- 6 个一级视图 + 页内分段切换（无重复入口、无原生阻塞弹窗）：概览（含待处理议价）、商品（主图/筛选/搜索/编辑）、订单（订单 + 主动查单同步 / 议价 / 收款与回调 / 交付进度 + 在线更新物流）、售后（退款 / 争议 / 工单）、流水（按类筛选）、配置（合并原设置与接入：收款含支付宝 `return_url`/`bridge_url` 与可选微信支付 v3 表单 / 风控与通知 / 协议与目录含 `/a2a`）；引导态支持表单快速开店（`POST /setup/create`）；独立部署额外提供 `GET /admin` 管理页；
+- 6 个一级视图 + 页内分段切换（无重复入口、无原生阻塞弹窗）：概览（含待处理议价）、商品（主图/筛选/搜索/编辑）、订单（订单 + 主动查单同步 + 支付宝关单 + 导出 CSV / 议价 / 收款与回调 / 交付进度 + 在线更新物流）、售后（退款 + 导出 CSV / 争议 / 工单）、流水（按类筛选 + 导出 CSV）、配置（合并原设置与接入：收款含支付宝 `sandbox` / `return_url` / `bridge_url` / **「一键体检」** `POST /setup/alipay-test` 与可选微信支付 v3 表单 / 风控与通知 / 营销与运费 / 协议与目录含 `/a2a` 与 ACT 2.1 Profile）；引导态支持表单快速开店（`POST /setup/create`）；独立部署额外提供与右侧栏对齐的 `GET /admin` 管理页、`GET /` 自动重定向到店铺页与优雅停机；
 - 响应式：容器 < 860px 用横向滚动标签条 + 单列卡片；≥ 860px 自动切换左侧分组导航 + 内容区；
 - 主题：中性色与状态色走宿主 `--dsw-alias-*` 令牌（亮 / 暗自动），品牌强调色固定为 `#c25708`；
 - 概览每 5 秒、当前可见分段每 10 秒按需刷新；「重读档案」热重载 `merchant.json`；设置与支付轨道保存后均原子写盘并热刷新，复制与成功提示就地/浮动展示不推挤页面。
@@ -114,7 +116,7 @@
 | 只读 | `/storefront`、`/cards/catalog.json`、`/cards/<id>.html`、`/cards/<id>` | 公开，120/min/IP |
 | 写入 | `POST /cards/<id>/order` | 卡页令牌（绑定商品、2 小时）+ 写面限流 20/min/IP；可选 `dsh.auth.require_agent_identity` / `require_agent_credential` |
 | 买家自查 | `/cards/orders/<id>`、`/download` | 订单令牌 / 下载令牌 |
-| 管理 | `/overview` `/catalog` `/orders` `/refunds` `/audit` `/settings` `/setup` `/refresh` `/catalog/items` 等 | 本机直连免 token（socket 回环且无转发头）；否则必须 `Authorization: Bearer <DSH_ADMIN_TOKEN>`，60/min/IP |
+| 管理 | `/overview` `/catalog` `/orders` `/refunds` `/audit` `/settings` `/setup` `/setup/alipay-test` `/export/{orders,refunds,audit}.csv` `/refresh` `/catalog/items` 等 | 本机直连免 token（socket 回环且无转发头）；否则必须 `Authorization: Bearer <DSH_ADMIN_TOKEN>`，60/min/IP |
 
 - 缺 token 访问管理面 → 403 `ADMIN_TOKEN_NOT_CONFIGURED`；token 错误 → 401；
 - 限流用转发头第一跳 IP 分桶（只用于限流，不用于鉴权）；
@@ -132,7 +134,7 @@
 | `deploy/` | Docker Compose + Caddy 自动 HTTPS 一键部署、`standalone-server.mjs` 与 `admin-page.mjs`（`GET /admin`） |
 | `scripts/validate-merchant.mjs` | 校验档案 |
 | `scripts/compile-runtime.mjs` | 生成 `agent-card.json`、`utp-profile.json`、`agent-description.json`、`acs.json`、`tools.json`、`endpoints.json`、`report.txt` |
-| `scripts/verify-merchant.mjs` | 按 `specs/merchant-endpoint-contract.md` 验收任意 Runtime 的店头，输出 PASS / PARTIAL / FAIL |
+| `scripts/verify-merchant.mjs` | 按 `specs/merchant-endpoint-contract.md` 验收任意 Runtime 的店头（含 ACT 2.1 / A2A / 支付宝同步回跳页），输出 PASS / PARTIAL / FAIL |
 | `scripts/selfcheck-gbz185.mjs` | 按 GB/Z 185 类别自检（非官方评测） |
 
 ## 6. 目录结构
@@ -146,13 +148,13 @@ docs/                    营业手册与 16 篇运行期参考
 specs/                   Runtime 无关契约（端点 / 目录扩展 / 描述 / 工具清单）
 extensions/              造店内核、造店 MCP、独立目录连接器、支付宝/微信桥接器
 scripts/                 校验 / 编译 / 验收 / 自检
-tests/                   node --test 回归（221 项）
+tests/                   node --test 回归（230 项）
 ```
 
 ## 7. 测试与校验
 
 ```sh
-npm test                                        # 221 项
+npm test                                        # 230 项
 npm run check                                   # 全量语法检查
 npm run validate -- examples/merchant.example.json
 npm run compile -- examples/merchant.example.json dist

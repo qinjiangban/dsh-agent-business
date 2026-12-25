@@ -48,9 +48,12 @@
 - 异步通知先由 `lib/alipay.js` 的 `verifyNotify()` 用支付宝公钥做 RSA2 验签，再 `notifyToEvent()` 归一化成内部事件，最后调 `verify_payment_event` 入账；
 - 主动查单用 `queryTrade()`（后台订单列表提供「查单同步」按钮），只作为兜底，不作为最终到账依据；
 - **原路退款**：`lib/alipay.js` 已实现 `buildRefundRequest` / `requestRefund`（`alipay.trade.refund`）与 `queryRefund`（`alipay.trade.fastpay.refund.query`），并在 `extensions/bridge-alipay` 暴露 `POST /refund` 与 `POST /refund/query`。按官方契约，`code=10000` 仅代表受理成功，**只有 `fund_change=Y` 或查单 `refund_status=REFUND_SUCCESS`** 才判定退款结清并将账本标记 `refunded`；重试同一笔退款必须复用同一个 `out_request_no`（插件固定为 `refund_id`）；
+- **同步回跳结果页与关单**：
+  - 内置 `GET /dsh-agent-business-api/payments/alipay/return` 作为默认 `return_url`（可在 `rail.config.return_url` 自定义，或设为 `false` / `"none"` 显式关闭）；页面仅做中性提示，绝不以回跳参数作为付款成功依据；
+  - 已实现 `alipay.trade.close`（`buildCloseTradeRequest` / `closeTrade`、桥接器 `POST /close`、管理面 `POST /orders/:id/close-payment` 与后台「关单」按钮），用于关闭未付款交易并可选释放库存；
 - **官方口径修正（核对自 `aipay.alipay.com`）**：
   - `alipay.trade.page.pay`（`product_code: FAST_INSTANT_TRADE_PAY`）是 AI 网页应用收款唯一默认下单接口，**同时覆盖 PC 与手机 H5 浏览器**，不需要切用 `alipay.trade.wap.pay`；
-  - Vibe Pay / Machine Pay / Token Pay 可使用开放平台沙箱（<https://open.alipay.com/develop/sandbox/app>）做基础接口联调，但**沙箱通过不代表具备正式上线条件**；Agent Pay（`alipay.trade.order.prepay`）仍需签约环境实测，`agent.pay` 加签属于智能体平台职责。
+  - Vibe Pay / Machine Pay / Token Pay 可在 `rail.config.sandbox: true` 时切到开放平台沙箱网关（`https://openapi-sandbox.dl.alipaydev.com/gateway.do`）做基础接口联调，但**沙箱通过不代表具备正式上线条件**；Agent Pay（`alipay.trade.order.prepay`）仍需签约环境实测，`agent.pay` 加签属于智能体平台职责。
 
 ## 微信支付 API v3 Native（可选轨道，`wechat_aipay`）
 
